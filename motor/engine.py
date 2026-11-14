@@ -17,7 +17,7 @@ Datos que usa de Persona A:
   parcela (SIGPAC): pendiente_media_pct
   suelo: ph, calizo, arcilla_pct, textura, carbono_organico_g_kg, nitrogeno_g_kg,
          agua_util_pct
-  vegetacion (MODIS): campanas[].max_ndvi_mar_may → "confianza" del resultado
+  vegetacion (MODIS): campanas[].media_ndvi_mayo → "confianza" del resultado
   clima: anios, lluvia_otono_mm, lluvia_primavera_mm, dias_calor_mayo_30,
          heladas_invierno_menos8, heladas_tardias, umbral_primavera_seca_mm
   (clima.resumen lo usa solo la interfaz)
@@ -802,11 +802,14 @@ def _correlacion(xs: list[float], ys: list[float]) -> float | None:
 
 def _confianza(vegetacion: dict | None, series: dict, anios: list[int]) -> dict:
     """
-    ¿Sigue el verdor de la parcela (NDVI máximo de marzo a mayo, MODIS) a la lluvia
+    ¿Sigue el verdor de la parcela en mayo (NDVI medio de mayo, MODIS) a la lluvia
     de primavera de la comarca (POWER)? Si sí, los riesgos calculados con el clima
     describen bien la parcela. Correlación de Pearson por campaña.
+    Con datos reales (Valladolid, 2015-2025) el NDVI de mayo sigue a la lluvia
+    (r = 0,58) y el máximo de marzo a mayo no (r = 0,30: se satura y llega antes).
+    Si no hay media de mayo se usa el máximo de marzo a mayo.
     """
-    fuente = "NASA MODIS (NDVI máximo de marzo a mayo) frente a la lluvia de primavera de NASA POWER"
+    fuente = "NASA MODIS (NDVI medio de mayo) frente a la lluvia de primavera de NASA POWER"
     campanas = (vegetacion or {}).get("campanas") or []
     if not campanas:
         return {"nivel": "sin_dato", "fuente": fuente,
@@ -816,7 +819,8 @@ def _confianza(vegetacion: dict | None, series: dict, anios: list[int]) -> dict:
     por_anio = dict(zip(anios, lluvia)) if (anios and lluvia) else {}
     pares = []
     for c in campanas:
-        ndvi = c.get("max_ndvi_mar_may", c.get("ndvi_max_mar_may"))
+        ndvi = next((c[k] for k in ("media_ndvi_mayo", "max_ndvi_mar_may", "ndvi_max_mar_may")
+                     if c.get(k) is not None), None)
         ll = por_anio.get(c.get("campana"))
         if ndvi is not None and ll is not None:
             pares.append((ll, float(ndvi)))
@@ -830,8 +834,8 @@ def _confianza(vegetacion: dict | None, series: dict, anios: list[int]) -> dict:
     detalle = {"fuente": fuente, "campanas": n, "correlacion": round(r, 2)}
     if r >= _CONFIANZA_ALTA:
         return {"nivel": "alta", **detalle,
-                "texto": f"El satélite (NASA MODIS, {n} campañas) confirma que tu parcela crece menos en las "
-                         "primaveras secas: el clima de la comarca refleja bien lo que pasa en tu tierra."}
+                "texto": f"El satélite (NASA MODIS, {n} campañas) confirma que, en las primaveras secas, "
+                         "tu parcela está menos verde en mayo: el clima de la comarca refleja bien lo que pasa en tu tierra."}
     if r >= _CONFIANZA_MEDIA:
         return {"nivel": "media", **detalle,
                 "texto": f"El satélite (NASA MODIS, {n} campañas) confirma solo en parte que la lluvia de "

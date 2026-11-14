@@ -20,6 +20,8 @@ se apunta en "pendientes" para que la web vuelva a preguntar.
 
 from __future__ import annotations
 
+import csv
+import io
 from datetime import date, timedelta
 
 from motor.engine import CEREAL
@@ -230,11 +232,86 @@ def sigpac_desde_recogida(sigpac: dict) -> dict:
     }
 
 
+def _puntos_ndvi(datos: list) -> list[tuple[date, float, bool]]:
+    """
+    Normaliza la serie de NDVI a (fecha, ndvi, nublado). Admite [fecha, ndvi]
+    (recogida.py, servicio ORNL, sin marca de calidad), [fecha, ndvi, nublado]
+    o {"fecha", "ndvi", "nublado"} (p. ej. desde AppEEARS).
+    """
+    puntos = []
+    for p in datos or []:
+        if isinstance(p, dict):
+            f, v, nub = p.get("fecha"), p.get("ndvi"), bool(p.get("nublado"))
+        else:
+            f, v = p[0], p[1]
+            nub = bool(p[2]) if len(p) > 2 else False
+        if f is None or v is None:
+            continue
+        puntos.append((date.fromisoformat(str(f)[:10]), float(v), nub))
+    return sorted(puntos)
+
+
+def media_ndvi_mayo(puntos: list[tuple[date, float, bool]]) -> dict[int, float]:
+    """
+    NDVI medio de mayo por campaña, sin las imágenes nubladas. Mayo es cuando el
+    cereal llena el grano: es el momento en que la sequía de primavera se nota en
+    el verdor (el máximo de marzo a mayo se satura y suele llegar antes).
+    """
+    por_anio: dict[int, list[float]] = {}
+    for f, v, nublado in puntos:
+        if f.month == 5 and not nublado:
+            por_anio.setdefault(f.year, []).append(v)
+    return {a: round(sum(vs) / len(vs), 4) for a, vs in por_anio.items()}
+
+
 def vegetacion_desde_modis(modis: dict) -> dict:
+    """
+    Campañas de A (recogida.py) y, para cada una, el NDVI medio de mayo calculado
+    aquí a partir de la serie completa (series.ndvi.datos).
+    """
+    puntos = _puntos_ndvi(modis.get("series", {}).get("ndvi", {}).get("datos", []))
+    mayo = media_ndvi_mayo(puntos)
+    campanas = {c["campana"]: dict(c) for c in modis.get("campanas", [])}
+    for anio, valor in mayo.items():
+        campanas.setdefault(anio, {"campana": anio})["media_ndvi_mayo"] = valor
     return {
         "fuente": "NASA MODIS MOD13Q1 (250 m, índice de zona)",
-        "campanas": sorted(modis.get("campanas", []), key=lambda c: c["campana"]),
+        "campanas": [campanas[a] for a in sorted(campanas)],
+        "compuestos": len(puntos),
+        "compuestos_nublados": sum(1 for _, _, n in puntos if n),
     }
+
+
+def ndvi_desde_appeears(csv_texto: str) -> list[list]:
+    """
+    Serie de NDVI desde el CSV de resultados de una petición de puntos de AppEEARS
+    (MOD13Q1, capa _250m_16_days_NDVI): [[fecha, ndvi, nublado], ...].
+    "nublado" = calidad MODLAND "most probably cloudy" o nubes mezcladas.
+    Sirve para descargar de antemano el NDVI de las parcelas de la demo:
+    modis = {"estado": "ok", "series": {"ndvi": {"datos": ndvi_desde_appeears(texto)}}}
+    """
+    filas = list(csv.DictReader(io.StringIO(csv_texto)))
+    if not filas:
+        return []
+
+    def columna(sufijo):
+        return next((k for k in filas[0] if k.endswith(sufijo)), None)
+
+    c_ndvi = columna("_250m_16_days_NDVI")
+    c_modland = columna("_VI_Quality_MODLAND_Description")
+    c_mezcla = columna("_VI_Quality_Mixed_Clouds_Description")
+    if c_ndvi is None:
+        raise ValueError("El CSV no tiene la columna de NDVI de MOD13Q1 (_250m_16_days_NDVI)")
+
+    serie = []
+    for f in filas:
+        valor = float(f[c_ndvi])
+        if valor <= -0.2:                     # relleno de "sin dato" (-3000 × 0,0001)
+            continue
+        nublado = (c_modland is not None and "cloudy" in f[c_modland].lower()) or \
+                  (c_mezcla is not None and f[c_mezcla] == "Yes")
+        serie.append([f["Date"], valor, nublado])
+    return serie
 
 
 def imerg_mensual(imerg: dict) -> list:

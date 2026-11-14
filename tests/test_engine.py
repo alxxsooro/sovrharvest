@@ -554,3 +554,14 @@ def test_ph_con_coma_en_todos_los_textos():
     textos = [m for i in r["ranking"] for m in i["motivos"]] + [d["motivo"] for d in r["descartadas"]]
     assert any("8,1" in t for t in textos)
     assert not any("8.1" in t for t in textos)
+
+
+def test_confianza_usa_el_ndvi_de_mayo_antes_que_el_maximo():
+    lluvia = [60.0 + 10 * i for i in range(N_ANIOS)]
+    c = clima(lluvia_primavera_mm=lluvia)
+    # El máximo de marzo a mayo va al revés que la lluvia, pero la media de mayo la sigue
+    veg = {"campanas": [{"campana": a, "max_ndvi_mar_may": 0.9 - ll / 1000, "media_ndvi_mayo": 0.3 + ll / 1000}
+                        for a, ll in zip(c["anios"][-10:], lluvia[-10:])]}
+    conf = run_motor(parcela(), suelo(), c, vegetacion=veg)["confianza"]
+    assert conf["nivel"] == "alta"
+    assert "mayo" in conf["fuente"]

@@ -96,7 +96,7 @@ La web ya no pregunta la prioridad: manda siempre `prioridad=ganar`. El ranking 
 
 | Campo | Qué es |
 | --- | --- |
-| `confianza` | ¿El clima de la comarca describe bien la parcela? Compara el verdor de la parcela (NDVI máximo de marzo a mayo, **NASA MODIS**) con la lluvia de primavera (**NASA POWER**), campaña a campaña. `{"nivel": "alta" \| "media" \| "baja" \| "sin_dato", "texto": "frase para el agricultor", "campanas": 10, "correlacion": 0.62, "fuente": "..."}`. Sale `sin_dato` mientras MODIS se descarga o si hay menos de 5 campañas |
+| `confianza` | ¿El clima de la comarca describe bien la parcela? Compara el verdor de la parcela en mayo, cuando el cereal llena el grano (NDVI medio de mayo sin imágenes nubladas, **NASA MODIS**), con la lluvia de primavera (**NASA POWER**), campaña a campaña. El adaptador calcula `vegetacion.campanas[].media_ndvi_mayo` a partir de la serie de NDVI. `{"nivel": "alta" \| "media" \| "baja" \| "sin_dato", "texto": "frase para el agricultor", "campanas": 10, "correlacion": 0.62, "fuente": "..."}`. Sale `sin_dato` mientras MODIS se descarga o si hay menos de 5 campañas |
 | `parcela.pendiente_media_pct` | Pendiente del recinto (SIGPAC). Con ≥ 10 % penaliza lenteja y garbanzo (se siegan a ras de suelo); aparece en el factor `suelo` y en `motivos` |
 | `suelo.agua_util_pct` | Agua útil del suelo (SoilGrids). Ajusta el umbral de sequía de primavera: el suelo que guarda más agua aguanta mejor; aparece en `motivos` |
 

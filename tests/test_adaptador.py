@@ -193,3 +193,47 @@ def test_sigpac_desde_la_vista_del_servidor():
     vista = sigpac()
     vista["recinto"] = vista.pop("bruto")
     assert desde_recogida({"sigpac": vista})["sigpac"]["pendiente_media_pct"] == 3.1
+
+
+# ---------------------------------------------------------------------------
+# Vegetación (MODIS): NDVI medio de mayo y nubes
+# ---------------------------------------------------------------------------
+
+from motor.adaptador import media_ndvi_mayo, ndvi_desde_appeears  # noqa: E402
+
+
+def test_vegetacion_calcula_el_ndvi_medio_de_mayo():
+    modis = {"estado": "ok", "campanas": [{"campana": 2020, "max_ndvi_mar_may": 0.85}],
+             "series": {"ndvi": {"datos": [["2020-04-22", 0.9], ["2020-05-08", 0.7], ["2020-05-24", 0.5],
+                                           ["2021-05-09", 0.4]]}}}
+    v = desde_recogida({"modis": modis})["vegetacion"]
+    por_anio = {c["campana"]: c for c in v["campanas"]}
+    assert por_anio[2020]["media_ndvi_mayo"] == 0.6           # (0,7 + 0,5) / 2; abril no cuenta
+    assert por_anio[2020]["max_ndvi_mar_may"] == 0.85          # lo de A se conserva
+    assert por_anio[2021] == {"campana": 2021, "media_ndvi_mayo": 0.4}
+
+
+def test_mayo_sin_las_imagenes_nubladas():
+    from datetime import date
+    puntos = [(date(2020, 5, 8), 0.7, False), (date(2020, 5, 24), 0.2, True), (date(2021, 5, 8), 0.3, True)]
+    assert media_ndvi_mayo(puntos) == {2020: 0.7}               # 2021 solo tenía una nublada
+
+
+CSV_APPEEARS = (
+    "Category,ID,Date,MOD13Q1_061__250m_16_days_NDVI,"
+    "MOD13Q1_061__250m_16_days_VI_Quality_MODLAND_Description,"
+    "MOD13Q1_061__250m_16_days_VI_Quality_Mixed_Clouds_Description\n"
+    "parcela,p1,2020-05-08,0.7,VI produced with good quality,No\n"
+    "parcela,p1,2020-05-24,0.2,\"Pixel produced, but most probably cloudy\",No\n"
+    "parcela,p1,2020-06-09,0.6,VI produced with good quality,Yes\n"
+    "parcela,p1,2020-06-25,-0.3,VI produced with good quality,No\n"
+)
+
+
+def test_ndvi_desde_appeears():
+    serie = ndvi_desde_appeears(CSV_APPEEARS)
+    assert serie == [["2020-05-08", 0.7, False], ["2020-05-24", 0.2, True], ["2020-06-09", 0.6, True]]
+    modis = {"estado": "ok", "series": {"ndvi": {"datos": serie}}}
+    v = desde_recogida({"modis": modis})["vegetacion"]
+    assert v["campanas"] == [{"campana": 2020, "media_ndvi_mayo": 0.7}]
+    assert v["compuestos_nublados"] == 2
