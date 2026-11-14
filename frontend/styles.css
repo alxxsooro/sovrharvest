@@ -587,3 +587,11 @@ body.modo-intro .pie { display: none; }
   .pac-tabla td b { margin-left: 4px; font-size: .95rem; }
   .pac-tabla td.pac-euros { grid-column: 1 / -1; border-top: 1px dashed var(--linea) !important; }
 }
+/* SIGPAC: los 7 campos en su orden oficial */
+.sigpac label { display: flex; align-items: center; gap: 6px; }
+.sigpac label i { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--campo); color: var(--tinta-2); font-size: .72rem; font-weight: 700; }
+.sigpac input[name="agregado"], .sigpac input[name="zona"], .sigpac input[name="recinto"] { color: var(--tinta-2); }
+@media (max-width: 860px) {
+  .sigpac { grid-template-columns: repeat(3, 1fr); }
+  .sigpac .campo--ancho, .sigpac .btn, .sigpac .ayuda-ref { grid-column: span 3; }
+}
