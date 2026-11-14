@@ -92,7 +92,7 @@ async function buscarSigpac(ref) {
   const r = await fetch("../contrato/sigpac_ejemplo.json");
   const j = await r.json();
   const p = j.parcelas.find((x) => ["provincia", "municipio", "poligono", "parcela"].every((k) => x.referencia[k] === ref[k]));
-  if (!p) throw new Error("Con los datos de ejemplo solo existen dos parcelas: 47 · 86 · polígono 12 · parcela 34 (Valladolid) y 37 · 274 · polígono 5 · parcela 120 (Salamanca). Cuando esté conectada la API funcionará cualquier referencia.");
+  if (!p) throw new Error("Todavía no podemos buscar parcelas reales: falta conectar la API. Mientras tanto solo funcionan las dos parcelas de ejemplo (inventadas): 47 · 86 · polígono 12 · parcela 34 y 37 · 274 · polígono 5 · parcela 120.");
   return { ...p, origen: "ejemplo" };
 }
 
@@ -106,10 +106,12 @@ function crearMapa(id) {
   const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" });
   const nombresSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
   const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
-  const recintos = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.3.0", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
+  // Límites de parcelas SIGPAC: dos servicios oficiales por si uno no responde
+  const recintosJunta = L.tileLayer.wms("https://idecyl.jcyl.es/geoserver/agricultura/wms", { layers: "spac_recinto_25", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC CyL © Junta de Castilla y León" });
+  const recintosFega = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
   const base = L.layerGroup([satelite, nombresSat]).addTo(mapa);
-  recintos.addTo(mapa);
-  L.control.layers({ "Satélite": base, "Mapa de carreteras": calles }, { "Límites de parcelas (SIGPAC)": recintos }, { position: "topright" }).addTo(mapa);
+  recintosJunta.addTo(mapa);
+  L.control.layers({ "Satélite": base, "Mapa de carreteras": calles }, { "Parcelas SIGPAC (Junta CyL)": recintosJunta, "Parcelas SIGPAC (Ministerio)": recintosFega }, { position: "topright", collapsed: false }).addTo(mapa);
   L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
   estado.mapas[id] = mapa;
   return mapa;
