@@ -1,0 +1,112 @@
+{
+  "origen": "ejemplo",
+  "aviso_origen": "Parcelas y referencias SIGPAC INVENTADAS para desarrollar la interfaz.",
+  "parcelas": [
+    {
+      "referencia": {
+        "provincia": 47,
+        "municipio": 86,
+        "agregado": 0,
+        "zona": 0,
+        "poligono": 12,
+        "parcela": 34,
+        "recinto": 1
+      },
+      "lugar": "Medina de Rioseco, Valladolid",
+      "provincia_nombre": "Valladolid",
+      "centro": {
+        "lat": 41.8815,
+        "lon": -5.042
+      },
+      "superficie_ha": 12.4,
+      "uso_sigpac": "TA",
+      "uso_texto": "Tierra arable",
+      "regadio": false,
+      "geometria": {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -5.04386,
+                41.879644
+              ],
+              [
+                -5.03904,
+                41.880818
+              ],
+              [
+                -5.04014,
+                41.883356
+              ],
+              [
+                -5.04496,
+                41.882182
+              ],
+              [
+                -5.04386,
+                41.879644
+              ]
+            ]
+          ]
+        }
+      },
+      "analisis": "ejemplo.json"
+    },
+    {
+      "referencia": {
+        "provincia": 37,
+        "municipio": 274,
+        "agregado": 0,
+        "zona": 0,
+        "poligono": 5,
+        "parcela": 120,
+        "recinto": 2
+      },
+      "lugar": "La Armuña, Salamanca",
+      "provincia_nombre": "Salamanca",
+      "centro": {
+        "lat": 41.05,
+        "lon": -5.62
+      },
+      "superficie_ha": 8.1,
+      "uso_sigpac": "TA",
+      "uso_texto": "Tierra arable",
+      "regadio": false,
+      "geometria": {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -5.622398,
+                41.049626
+              ],
+              [
+                -5.618835,
+                41.048365
+              ],
+              [
+                -5.617602,
+                41.050374
+              ],
+              [
+                -5.621165,
+                41.051635
+              ],
+              [
+                -5.622398,
+                41.049626
+              ]
+            ]
+          ]
+        }
+      },
+      "analisis": "ejemplo_2.json"
+    }
+  ]
+}

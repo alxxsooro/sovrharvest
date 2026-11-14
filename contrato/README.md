@@ -54,3 +54,30 @@ Devuelve un JSON con la misma forma que `ejemplo.json`, con `"origen": "api"`. H
 | `descartadas[].factor` | B | Qué factor la descarta: `suelo`, `mercado`, `heladas`, etc. |
 | `clima.umbral_primavera_humeda_mm` | A o B | Por encima de este valor, la primavera se pinta como húmeda |
 | `calendario` | B | Meses de siembra, floración y cosecha también de los cereales y cultivos de la rotación actual |
+
+## Buscar una parcela por su referencia SIGPAC (v3)
+
+La web entra con la referencia SIGPAC de la parcela (provincia, municipio, agregado, zona, polígono, parcela y recinto). El navegador **no puede** consultar el SIGPAC directamente, porque sus servicios bloquean llamadas desde otras webs (CORS). Por eso esta consulta la hace el backend (A) y la web solo llama a la API:
+
+```
+GET /sigpac?provincia=47&municipio=86&agregado=0&zona=0&poligono=12&parcela=34&recinto=1
+```
+
+Devuelve una entrada como las de `sigpac_ejemplo.json` → `parcelas[]`:
+
+| Campo | Qué es |
+| --- | --- |
+| `referencia` | Los 7 números de la referencia |
+| `lugar`, `provincia_nombre` | Municipio y provincia en texto |
+| `centro` | `{lat, lon}` del recinto: es lo que luego se manda a `/analyze` |
+| `superficie_ha`, `uso_sigpac`, `uso_texto` | Datos del recinto |
+| `regadio` | `true` si el coeficiente de regadío es mayor que 0 (la web lo usa para rellenar "¿tiene riego?") |
+| `geometria` | El contorno del recinto en GeoJSON (WGS84), para dibujarlo en el mapa |
+
+Si no existe: código 404 con `{"error": "No existe esa parcela en el SIGPAC"}`.
+
+**De dónde sacarlo (A):** la API OGC del FEGA (`https://sigpac-hubcloud.es/ogcapi`) o la descarga ATOM por municipio (`https://www.fega.gob.es/orig/`). Comprobad primero que responde y qué filtros admite.
+
+**Cambio en `/analyze`:** la web ya no pregunta por comprador, ganadero ni maquinaria; no envía `comprador`, `ganado` ni `maquinaria`. El motor (B) no debería descartar cultivos por esas restricciones si no llegan.
+
+`sigpac_ejemplo.json` y `ejemplo_2.json` son **datos inventados** para probar la entrada y la comparación de parcelas.
