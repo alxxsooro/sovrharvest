@@ -58,18 +58,17 @@ function salir() {
 // ---------- SIGPAC ----------
 function construirFormSigpac(form, texto) {
   const p = form.dataset.prefijo;
+  const campo = (n, nombre, k, extra = "") => `<div class="campo"><label for="${p}-${k}"><i>${n}</i>${nombre}</label><input id="${p}-${k}" name="${k}" inputmode="numeric" pattern="[0-9]*" ${extra}></div>`;
   form.innerHTML = `
-    <div class="campo campo--ancho"><label for="${p}-provincia">Provincia</label>
+    <div class="campo campo--ancho"><label for="${p}-provincia"><i>1</i>Provincia</label>
       <select id="${p}-provincia" name="provincia" required><option value="">Elige la provincia</option>${Object.entries(PROVINCIAS).map(([c, n]) => `<option value="${c}">${String(c).padStart(2, "0")} · ${esc(n)}</option>`).join("")}</select></div>
-    <div class="campo"><label for="${p}-municipio">Municipio</label><input id="${p}-municipio" name="municipio" inputmode="numeric" pattern="[0-9]*" required></div>
-    <div class="campo"><label for="${p}-poligono">Polígono</label><input id="${p}-poligono" name="poligono" inputmode="numeric" pattern="[0-9]*" required></div>
-    <div class="campo"><label for="${p}-parcela">Parcela</label><input id="${p}-parcela" name="parcela" inputmode="numeric" pattern="[0-9]*" required></div>
-    <details><summary>Agregado, zona y recinto (si los sabes)</summary><div class="extra">
-      <div class="campo"><label for="${p}-agregado">Agregado</label><input id="${p}-agregado" name="agregado" inputmode="numeric" value="0"></div>
-      <div class="campo"><label for="${p}-zona">Zona</label><input id="${p}-zona" name="zona" inputmode="numeric" value="0"></div>
-      <div class="campo"><label for="${p}-recinto">Recinto</label><input id="${p}-recinto" name="recinto" inputmode="numeric" value="1"></div>
-    </div></details>
-    <p class="ayuda-ref">Ejemplo: provincia 47, municipio 86, polígono 12, parcela 34.</p>
+    ${campo(2, "Municipio", "municipio", "required")}
+    ${campo(3, "Agregado", "agregado", 'value="0"')}
+    ${campo(4, "Zona", "zona", 'value="0"')}
+    ${campo(5, "Polígono", "poligono", "required")}
+    ${campo(6, "Parcela", "parcela", "required")}
+    ${campo(7, "Recinto", "recinto", 'value="1"')}
+    <p class="ayuda-ref">En el mismo orden que en tu declaración de la PAC. Agregado y zona casi siempre son 0; recinto, 1. Ejemplo: 47 · 86 · 0 · 0 · 12 · 34 · 1.</p>
     <button type="submit" class="btn btn--principal">${esc(texto)}</button>`;
 }
 
@@ -83,6 +82,12 @@ function leerFormSigpac(form) {
 }
 
 async function buscarSigpac(ref) {
+  // Las dos parcelas inventadas funcionan siempre, haya API o no
+  try {
+    const j = await (await fetch("../contrato/sigpac_ejemplo.json")).json();
+    const ej = j.parcelas.find((x) => ["provincia", "municipio", "poligono", "parcela"].every((k) => x.referencia[k] === ref[k]));
+    if (ej) return { ...ej, origen: "ejemplo" };
+  } catch { /* sin ejemplos */ }
   if (CFG.API_URL) {
     const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac?${new URLSearchParams(ref)}`);
     if (r.status === 404) throw new Error("No existe esa parcela en el SIGPAC. Revisa los números.");
@@ -92,7 +97,7 @@ async function buscarSigpac(ref) {
   const r = await fetch("../contrato/sigpac_ejemplo.json");
   const j = await r.json();
   const p = j.parcelas.find((x) => ["provincia", "municipio", "poligono", "parcela"].every((k) => x.referencia[k] === ref[k]));
-  if (!p) throw new Error("Todavía no podemos buscar parcelas reales: falta conectar la API. Mientras tanto solo funcionan las dos parcelas de ejemplo (inventadas): 47 · 86 · polígono 12 · parcela 34 y 37 · 274 · polígono 5 · parcela 120.");
+  if (!p) throw new Error("Todavía no podemos buscar parcelas reales: falta conectar la API. Mientras tanto solo funcionan las dos parcelas de ejemplo (inventadas): 47 · 86 · 0 · 0 · 12 · 34 · 1 y 37 · 274 · 0 · 0 · 5 · 120 · 1.");
   return { ...p, origen: "ejemplo" };
 }
 
@@ -833,9 +838,10 @@ document.addEventListener("DOMContentLoaded", () => {
   iniciarCampanas(); iniciarAyudas();
   $("#form-entrar").addEventListener("submit", entrar);
   $("#formulario").addEventListener("submit", analizar);
+  if (CFG.API_URL) $("#btn-ejemplo").textContent = "Probar con una parcela real de ejemplo";
   $("#btn-ejemplo").addEventListener("click", () => {
     const f = $("#form-entrar");
-    Object.entries({ provincia: 47, municipio: 86, poligono: 12, parcela: 34 }).forEach(([k, v]) => (f.elements[k].value = v));
+    Object.entries(CFG.API_URL ? { provincia: 47, municipio: 136, agregado: 0, zona: 0, poligono: 2, parcela: 12, recinto: 2 } : { provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }).forEach(([k, v]) => (f.elements[k].value = v));
     f.requestSubmit();
   });
   $("#btn-salir").addEventListener("click", salir);
