@@ -26,14 +26,19 @@ def test_analyze_devuelve_el_formato_del_contrato():
 def test_analyze_pasa_los_parametros_al_motor():
     r = client.get("/analyze", params={
         "lat": 41.88, "lon": -5.04,
-        "rotacion": "trigo,cebada,trigo",
-        "comprador": 0, "ganado": 0, "maquinaria": 1, "prioridad": "riesgo",
+        "rotacion": "trigo,cebada,trigo", "riego": "secano", "prioridad": "riesgo",
     })
     d = r.json()
     assert d["parcela"]["prioridad"] == "riesgo"
-    assert d["parcela"]["restricciones"]["comprador_legumbre"] is False
-    descartadas = {x["cultivo"] for x in d["descartadas"]}
-    assert {"guisante", "lenteja", "garbanzo", "veza_avena"} <= descartadas
+    assert d["parcela"]["rotacion_actual"] == ["trigo", "cebada", "trigo"]
+    assert "restricciones" not in d["parcela"]
+
+
+def test_analyze_no_descarta_por_mercado():
+    # Con el suelo del ejemplo (calizo) solo se descarta el altramuz, nunca por comprador o ganado
+    d = client.get("/analyze", params={"lat": 41.88, "lon": -5.04}).json()
+    assert [x["cultivo"] for x in d["descartadas"]] == ["altramuz"]
+    assert "veza_avena" in {x["cultivo"] for x in d["ranking"]}
 
 
 def test_analyze_sin_coordenadas_da_error():

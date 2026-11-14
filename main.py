@@ -46,9 +46,6 @@ def analyze(
     lon:        float = Query(...,       description="Longitud de la parcela (grados decimales)"),
     rotacion:   str   = Query("trigo,cebada,trigo", description="Cultivos actuales separados por comas"),
     riego:      str   = Query("secano",  description="secano o regadio"),
-    comprador:  int   = Query(1,         description="1 si tiene comprador de legumbre"),
-    ganado:     int   = Query(0,         description="1 si tiene ganadero o comprador de forraje"),
-    maquinaria: int   = Query(1,         description="1 si puede sembrar y cosechar leguminosa"),
     prioridad:  str   = Query("ganar",   description="ganar | riesgo | suelo"),
 ):
     parcela = {
@@ -57,11 +54,6 @@ def analyze(
         "nombre": f"Parcela ({lat:.4f}, {lon:.4f})",
         "rotacion_actual": [c.strip() for c in rotacion.split(",")],
         "riego": riego,
-        "restricciones": {
-            "comprador_legumbre":    bool(comprador),
-            "ganado_cerca":          bool(ganado),
-            "maquinaria_leguminosa": bool(maquinaria),
-        },
         "prioridad": prioridad,
     }
 

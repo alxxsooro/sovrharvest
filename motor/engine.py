@@ -5,11 +5,12 @@ Recibe parcela + suelo + clima (ya calculados por Persona A)
 y devuelve rotacion_actual, ranking, descartadas, calendario y avisos.
 
 Orden de prioridad del motor (de mayor a menor):
-  1. Restricciones del agricultor          → descarta
-  2. Suelo (pH, cal, drenaje)              → descarta o penaliza
-  3. Lluvia (otoño y primavera)            → riesgo (años buenos)
-  4. Temperatura (calor, heladas)          → riesgo (años buenos)
-  5. Economía                              → ordena el ranking
+  1. Suelo (pH, cal, drenaje)              → descarta o penaliza
+  2. Lluvia (otoño y primavera)            → riesgo (años buenos)
+  3. Temperatura (calor, heladas)          → riesgo (años buenos)
+  4. Economía                              → ordena el ranking
+No pregunta al agricultor por comprador, ganado ni maquinaria: da el ranking
+completo y él decide.
      (prioridad "suelo": pesa la materia orgánica de la parcela)
 
 Datos que usa de Persona A:
@@ -107,9 +108,6 @@ LEGUMINOSAS: dict[str, dict] = {
         # economía
         "valor_base_ref": 120,         # €/ha en 3 campañas, sin crédito N ni PAC
         "credito_n_kg_ha": 40,         # kg N/ha que fija para el cereal siguiente
-        # restricciones del agricultor
-        "requiere_ganado":            False,
-        "requiere_comprador_legumbre": True,
         "rotacion": ["guisante", "trigo", "cebada"],
         # bonus si prioridad = suelo (mejorar materia orgánica)
         "mejora_suelo_bonus": 15,
@@ -137,8 +135,6 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_helada_invierno": 0.00,
         "valor_base_ref": 150,
         "credito_n_kg_ha": 35,
-        "requiere_ganado":            False,
-        "requiere_comprador_legumbre": True,
         "rotacion": ["lenteja", "trigo", "cebada"],
         "mejora_suelo_bonus": 10,
         "revisar_con_tecnico": "Variedad y fecha de siembra (fin de invierno en Tierra de Campos)",
@@ -165,8 +161,6 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_helada_invierno": 0.00,
         "valor_base_ref": 95,
         "credito_n_kg_ha": 30,
-        "requiere_ganado":            False,
-        "requiere_comprador_legumbre": True,
         "rotacion": ["garbanzo", "trigo", "cebada"],
         "mejora_suelo_bonus": 8,
         "revisar_con_tecnico": "Contenido de cal activa del suelo (análisis)",
@@ -193,8 +187,6 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_helada_invierno": 0.05,
         "valor_base_ref": 80,
         "credito_n_kg_ha": 25,
-        "requiere_ganado":            False,
-        "requiere_comprador_legumbre": False,
         "rotacion": ["yeros", "trigo", "cebada"],
         "mejora_suelo_bonus": 20,
         "revisar_con_tecnico": "Mercado de grano de yeros en la zona (consulta cooperativa)",
@@ -221,8 +213,6 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_helada_invierno": 0.20,
         "valor_base_ref": 110,
         "credito_n_kg_ha": 50,
-        "requiere_ganado":            False,
-        "requiere_comprador_legumbre": True,
         "rotacion": ["altramuz", "trigo", "cebada"],
         "mejora_suelo_bonus": 25,
         "revisar_con_tecnico": "Variedad mejorada con baja mortalidad a −14 °C",
@@ -249,8 +239,6 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_helada_invierno": 0.05,
         "valor_base_ref": 90,
         "credito_n_kg_ha": 30,
-        "requiere_ganado":            True,   # SOLO con ganadero o comprador de forraje
-        "requiere_comprador_legumbre": False,
         "rotacion": ["veza_avena", "trigo", "cebada"],
         "mejora_suelo_bonus": 30,
         "revisar_con_tecnico": "Acuerdo de precio con ganadero o cooperativa forrajera",
@@ -408,7 +396,6 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
     Entrada : parcela, suelo, clima  (formato contrato SovrHarvest)
     Salida  : dict con rotacion_actual, ranking, descartadas, calendario, avisos
     """
-    restricciones = parcela.get("restricciones", {})
     prioridad     = parcela.get("prioridad", "ganar")
     secano        = parcela.get("riego", "secano") != "regadio"
 
@@ -433,17 +420,11 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
 
     for clave, leg in LEGUMINOSAS.items():
 
-        # ---- FILTRO 1: restricciones del agricultor ---------------------------
+        # ---- FILTRO 1: suelo (cal, pH, encharcamiento) -------------------------
+        # No se usan restricciones del agricultor (comprador, ganado, maquinaria):
+        # se da el ranking completo y el agricultor decide.
         motivo_descarte = None
-        if leg["requiere_ganado"] and not restricciones.get("ganado_cerca", False):
-            motivo_descarte = "Has indicado que no tienes ganadero ni comprador de forraje cerca"
-        elif leg["requiere_comprador_legumbre"] and not restricciones.get("comprador_legumbre", True):
-            motivo_descarte = "Has indicado que no tienes comprador de legumbre cerca"
-        elif not restricciones.get("maquinaria_leguminosa", True):
-            motivo_descarte = "Sin maquinaria para sembrar y cosechar leguminosa"
-
-        # ---- FILTRO 2: suelo (cal, pH, encharcamiento) -------------------------
-        elif leg["descarta_si_calizo"] and calizo:
+        if leg["descarta_si_calizo"] and calizo:
             motivo_descarte = (
                 f"Tu suelo es calizo (pH {ph:.1f}); "
                 f"{leg['nombre']} necesita suelos sin cal (pH < {leg['ph_max']})"
@@ -468,12 +449,12 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
             descartadas.append({"cultivo": clave, "nombre": leg["nombre"], "motivo": motivo_descarte})
             continue
 
-        # ---- FILTROS 3 y 4: riesgo climático ----------------------------------
+        # ---- FILTROS 2 y 3: riesgo climático ----------------------------------
         riesgos = _riesgos(leg, secano)
         anios_buenos_40 = _contar_buenos_anios(riesgos, series, idx)
         anios_buenos_15 = _contar_buenos_anios(riesgos, series, idx_rec)
 
-        # ---- FILTRO 5: economía -----------------------------------------------
+        # ---- FILTRO 4: economía -----------------------------------------------
         penalizacion = _penalizacion_clima(riesgos, series, idx, idx_rec)
         if calizo and leg["penaliza_caliza"]:
             penalizacion += _PEN_CALIZA                 # clorosis

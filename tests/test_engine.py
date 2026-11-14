@@ -1,7 +1,7 @@
 """
 Tests del motor de reglas (motor/engine.py).
 
-Cada test parte de una parcela "neutra" (sin restricciones, suelo sin
+Cada test parte de una parcela "neutra" (suelo sin
 problemas, clima sin ningún año malo) y cambia solo lo que quiere probar.
 Ejecutar: pytest
 """
@@ -28,16 +28,9 @@ def parcela(**cambios) -> dict:
         "nombre": "Parcela de test",
         "rotacion_actual": ["trigo", "cebada", "trigo"],
         "riego": "secano",
-        "restricciones": {
-            "comprador_legumbre": True,
-            "ganado_cerca": True,
-            "maquinaria_leguminosa": True,
-        },
         "prioridad": "ganar",
     }
-    restricciones = cambios.pop("restricciones", {})
     p.update(cambios)
-    p["restricciones"].update(restricciones)
     return p
 
 
@@ -126,8 +119,8 @@ def test_campos_del_ranking_y_puestos_seguidos():
 
 
 def test_cada_leguminosa_aparece_una_sola_vez():
-    for p in (parcela(), parcela(restricciones={"ganado_cerca": False})):
-        r = motor(p=p, s=suelo(calizo=True, ph=8.1))
+    for s in (suelo(), suelo(calizo=True, ph=8.1), suelo(arcilla_pct=58)):
+        r = motor(s=s)
         cultivos = [i["cultivo"] for i in r["ranking"]] + [d["cultivo"] for d in r["descartadas"]]
         assert sorted(cultivos) == sorted(TODAS)
 
@@ -142,23 +135,21 @@ def test_valor_base_no_incluye_credito_de_nitrogeno():
 
 
 # ---------------------------------------------------------------------------
-# 2. Restricciones del agricultor
+# 2. Sin restricciones del agricultor
 # ---------------------------------------------------------------------------
 
-def test_sin_ganado_descarta_veza_avena():
-    r = motor(p=parcela(restricciones={"ganado_cerca": False}))
-    assert descartadas(r) == {"veza_avena"}
+def test_sin_problemas_de_suelo_entran_todas():
+    r = motor()
+    assert en_ranking(r) == TODAS
+    assert r["descartadas"] == []
 
 
-def test_sin_comprador_descarta_legumbres_de_grano():
-    r = motor(p=parcela(restricciones={"comprador_legumbre": False}))
-    assert descartadas(r) == {"guisante", "lenteja", "garbanzo", "altramuz"}
-
-
-def test_sin_maquinaria_descarta_todas():
-    r = motor(p=parcela(restricciones={"maquinaria_leguminosa": False}))
-    assert r["ranking"] == []
-    assert descartadas(r) == TODAS
+def test_ignora_restricciones_aunque_lleguen():
+    # Formato antiguo del contrato: el motor ya no descarta por comprador, ganado ni maquinaria
+    p = parcela(restricciones={
+        "comprador_legumbre": False, "ganado_cerca": False, "maquinaria_leguminosa": False,
+    })
+    assert en_ranking(motor(p=p)) == TODAS
 
 
 # ---------------------------------------------------------------------------
