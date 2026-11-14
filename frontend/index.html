@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rotasat · Qué leguminosa sembrar en tu parcela</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Iconos -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-gota" viewBox="0 0 24 24"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-hielo" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-suelo" viewBox="0 0 24 24"><path d="M3 9h18M3 14h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 9V4m0 0c-2 0-3.5 1-4 2.5M12 4c2 0 3.5 1 4 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10h9M4 14h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-mercado" viewBox="0 0 24 24"><path d="M4 9h16l-1.5 11h-13zM8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-brote" viewBox="0 0 24 24"><path d="M12 21v-9m0 0c0-4 3-6 7-6 0 4-3 6-7 6zm0 0c0-3-2.5-5-6-5 0 3 2.5 5 6 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 9.5C10 6 10 3.5 12 3.5s2 2.5 0 6zM12 14.5c2 3.5 2 6 0 6s-2-2.5 0-6zM9.5 12C6 14 3.5 14 3.5 12S6 10 9.5 12zM14.5 12c3.5-2 6-2 6 0s-2.5 2-6 0z" fill="currentColor" opacity=".8"/></symbol>
+    <symbol id="i-hoz" viewBox="0 0 24 24"><path d="M5 19 9 15M9 15c6 1 10-3 10-9-2 4-6 6-10 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-medio" viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-mal" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header class="barra">
+    <a class="marca" href="#/mi-parcela" aria-label="Inicio">
+      <svg class="marca__logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 34V16m0 0c0-5 3.5-8 9-8 0 5-3.5 8-9 8zm0 6c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor"/></svg>
+      <span id="nombre-app">Rotasat</span>
+    </a>
+    <nav class="menu" id="menu" aria-label="Páginas" hidden>
+      <a href="#/mi-parcela" data-pagina="parcela">Mi parcela</a>
+      <a href="#/pac" data-pagina="pac">¿Cumplo la PAC?</a>
+    </nav>
+    <div class="sesion" id="sesion" hidden>
+      <span class="sesion__parcela" id="sesion-ref"></span>
+      <button type="button" class="btn-texto btn-texto--claro" id="btn-salir">Cambiar de parcela</button>
+    </div>
+  </header>
+
+  <div id="aviso-ejemplo" class="aviso-ejemplo" role="status" hidden></div>
+
+  <main>
+    <!-- ENTRAR: mapa de España que se acerca a Castilla y León al bajar -->
+    <section class="vista intro" id="vista-entrar" aria-labelledby="t-entrar" hidden>
+      <div class="intro__escena">
+        <div id="mapa-intro" class="mapa mapa--intro" aria-hidden="true"></div>
+        <div class="intro__velo" id="intro-velo"></div>
+        <div class="intro__texto" id="intro-1">
+          <p class="intro__marca">Rotasat</p>
+          <h1>Cada parcela tiene su propio clima.</h1>
+          <p>Con décadas de datos de satélite de la NASA te decimos qué legumbre meter en tu rotación de cereal, y por qué.</p>
+          <a class="intro__baja" href="#acceso" id="intro-baja">Baja para empezar</a>
+        </div>
+        <div class="intro__texto intro__texto--2" id="intro-2">
+          <h2>Empezamos por Castilla y León.</h2>
+          <p>Nueve provincias de cereal de secano, donde una primavera seca decide el año.</p>
+        </div>
+        <div class="acceso" id="acceso">
+          <h2 id="t-entrar">Entra con tu parcela</h2>
+          <p class="entradilla">Escribe la referencia SIGPAC. La tienes en tu declaración de la PAC.</p>
+          <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
+          <p class="error" id="error-entrar" role="alert" hidden></p>
+          <div class="acceso__pie">
+            <button type="button" class="btn-texto" id="btn-ejemplo">Probar con una parcela de ejemplo (inventada)</button>
+            <span>Sin contraseña: solo usamos la referencia para encontrar tu parcela.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MI PARCELA -->
+    <section class="vista" id="vista-parcela" hidden>
+      <div class="parcela-hero">
+        <div id="mapa-parcela" class="mapa" aria-label="Mapa de tu parcela"></div>
+        <aside class="ficha-parcela" id="ficha-parcela" aria-label="Datos de tu parcela"></aside>
+        <div class="localizador" id="localizador" aria-hidden="false"></div>
+      </div>
+
+      <section class="bloque" id="paso-siembra" aria-labelledby="t-siembra">
+        <div class="bloque__cabeza">
+          <h2 id="t-siembra">¿Qué has sembrado en esta parcela?</h2>
+          <p class="entradilla">Las tres últimas campañas. Con eso lo comparamos con cada legumbre.</p>
+        </div>
+        <form id="formulario" class="cuestionario">
+          <fieldset class="pregunta">
+            <legend>Los últimos tres años</legend>
+            <div class="campanas" id="campanas"></div>
+          </fieldset>
+          <fieldset class="pregunta">
+            <legend>¿Tiene riego?</legend>
+            <div class="opciones">
+              <label class="opcion"><input type="radio" name="riego" value="secano" checked><span>No, es de secano</span></label>
+              <label class="opcion"><input type="radio" name="riego" value="regadio"><span>Sí, es de regadío</span></label>
+            </div>
+          </fieldset>
+          <p class="error" id="error-form" role="alert" hidden></p>
+          <button type="submit" class="btn btn--principal" id="boton-analizar">Ver qué me conviene sembrar</button>
+        </form>
+      </section>
+
+      <section class="bloque cargando" id="cargando" hidden aria-live="polite">
+        <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p>Revisando 40 años de clima y el suelo de tu parcela…</p>
+      </section>
+
+      <div id="resultados" hidden>
+        <section class="veredicto" id="veredicto" aria-labelledby="t-veredicto"></section>
+
+        <section class="bloque" aria-labelledby="t-comparar">
+          <div class="bloque__cabeza">
+            <h2 id="t-comparar">Cómo le iría a cada legumbre en tu parcela</h2>
+            <p class="entradilla">Toca una casilla para ver el porqué.</p>
+          </div>
+          <div class="tabla-marco"><table class="comparar" id="comparar"></table></div>
+          <div class="detalle" id="detalle" aria-live="polite"></div>
+        </section>
+
+        <section class="bloque" aria-labelledby="t-primaveras">
+          <div class="bloque__cabeza">
+            <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
+            <p class="entradilla">Cada casilla es un año en tu zona, medido por satélites de NASA.</p>
+          </div>
+          <div id="primaveras"></div>
+        </section>
+
+        <section class="bloque" aria-labelledby="t-plan">
+          <div class="bloque__cabeza">
+            <h2 id="t-plan">Tu plan, campaña a campaña</h2>
+            <p class="entradilla">Qué hay en el campo cada mes y cuándo hay peligro.</p>
+          </div>
+          <div class="selector" id="selector-plan" role="tablist" aria-label="Elige el plan"></div>
+          <div class="plan" id="plan"></div>
+          <p class="nota" id="plan-nota"></p>
+        </section>
+
+        <section class="bloque bloque--fino" aria-labelledby="t-tierra">
+          <div class="bloque__cabeza"><h2 id="t-tierra">Tu tierra, en pocas palabras</h2></div>
+          <div class="tierra" id="tierra"></div>
+        </section>
+
+        <section class="acciones">
+          <a class="btn btn--oscuro" href="#/pac">¿Cumplo la PAC con esta rotación?</a>
+          <button class="btn btn--claro" id="boton-imprimir">Imprimir para mi técnico</button>
+          <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
+        </section>
+        <ul class="avisos" id="avisos"></ul>
+      </div>
+    </section>
+
+
+    <!-- PAC: ¿cumple la nueva rotación? -->
+    <section class="vista vista-pac" id="vista-pac" hidden aria-labelledby="t-pac">
+      <div class="pac-cabeza">
+        <h1 id="t-pac">¿Cumple la PAC tu nueva rotación?</h1>
+        <p class="entradilla">Comprobamos el ecorrégimen de rotación con especies mejorantes y la ayuda a las legumbres, campaña a campaña.</p>
+      </div>
+      <div id="pac-contenido"></div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p>Proyecto para NASA Space Apps Challenge 2026, reto Field Shift.</p>
+    <p>Clima: NASA POWER. Vegetación: MODIS/HLS. Suelo: SoilGrids (ISRIC). Mapa: OpenStreetMap, Esri, SIGPAC (FEGA) y es-atlas.</p>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
