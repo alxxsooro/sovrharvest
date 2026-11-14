@@ -10,7 +10,7 @@ La entrada del script es un número de referencia SIGPAC, no un archivo: `provin
 
 A partir de la referencia, el script consulta SIGPAC (`.../query/recinfo/{prov}/{mun}/{agg}/{zona}/{pol}/{parc}/{rec}.json`, verificado) y obtiene el polígono (GeoJSON, convertido desde WKT) y el centroide (lat, lon). Todas las demás fuentes se consultan con el centroide, salvo MODIS si se quiere medias sobre el polígono.
 
-Script: `datos/recogida.py`. Uso: `python recogida.py 47-136-0-0-2-12-2 [--desde 2015] [--hasta 2025] [--fuentes power,imerg,modis,soilgrids] [--salida salida]`. Requiere `requests`. Para IMERG hay que definir la variable de entorno `EARTHDATA_TOKEN`. Guarda en `salida/{referencia}/` un `{fuente}_bruto.json` por fuente y un `resultado.json` con las series, los indicadores, los valores descartados y los errores de cada fuente.
+Script: `datos/recogida.py`. Uso: `python recogida.py 47-136-0-0-2-12-2 [--desde 2015] [--hasta 2025] [--fuentes power,imerg,modis,soilgrids] [--salida salida]`. Requiere `requests` y `h5py`. Para IMERG hay que definir la variable de entorno `EARTHDATA_TOKEN`. Guarda en `salida/{referencia}/` un `{fuente}_bruto.json` por fuente y un `resultado.json` con las series, los indicadores, los valores descartados y los errores de cada fuente.
 
 ## Fuentes decididas
 
@@ -105,12 +105,16 @@ Se exige al menos un recurso de NASA: se cumple con POWER, IMERG y MODIS.
 - Campos: provincia, municipio, agregado, zona, poligono, parcela, recinto, superficie, pendiente_media, coef_regadio, admisibilidad, incidencias, uso_sigpac (ej. `TA`), region, altitud, srid y `wkt`.
 - La geometría viene en WKT (SRID 4258), no en GeoJSON: hay que convertirla.
 
-### IMERG: producto identificado, descarga sin probar
-- Producto diario Final: `GPM_3IMERGDF` versión 07, 0,1°, desde 1998. Un archivo por día, con nombres como `3B-DAY.MS.MRG.3IMERG.20200101-S000000-E235959.V07B.nc4`.
-- Consultable sin cuenta: catálogo CMR (`https://cmr.earthdata.nasa.gov/search/granules.json?short_name=GPM_3IMERGDF&version=07&...`) y la estructura del archivo (OPeNDAP `.dds`, grilla 3600 x 1800).
-- Subconjunto por punto: OPeNDAP, pidiendo una sola celda con `precipitation[0:0][lon_idx][lat_idx]` (`https://gpm1.gesdisc.eosdis.nasa.gov/opendap/GPM_L3/GPM_3IMERGDF.07/{año}/{mes}/{archivo}.nc4.ascii?...`). Redirige a login de Earthdata (HTTP 302): requiere cuenta.
-- El servicio Hydrology Data Rods está discontinuado: no usarlo.
-- No probada la descarga real de datos por falta de credenciales de Earthdata.
+### IMERG: verificado (2026-11-14)
+- Producto mensual: `GPM_3IMERGM` v07 (concept id `C2723754851-GES_DISC`), 0,1°, desde 1998. Un archivo global de 18 MB por mes: no descargarlo.
+- **Vía que funciona: Harmony** (`https://harmony.earthdata.nasa.gov/C2723754851-GES_DISC/ogc-api-coverages/1.0.0/collections/Grid%2Fprecipitation/coverage/rangeset`), con `subset=lat(a:b)`, `subset=lon(a:b)`, `subset=time("2024-01-01T00:00:00Z":"2024-12-31T23:59:59Z")` y `format=application/x-netcdf4`. Es asíncrono: se envía el trabajo, se consulta `/jobs/{jobID}` hasta `successful` y se descarga un NetCDF de ~45 KB por mes con solo las celdas de la parcela. El nombre de variable es `Grid/precipitation` (con `/`, codificado como `%2F`).
+- Probado: 24 meses (2023-2024) en 84 s, sin ausentes.
+- Autenticación: token de Earthdata en `Authorization: Bearer`, guardado en la variable de entorno `EARTHDATA_TOKEN`. Hay que haber aprobado antes la aplicación GES DISC en la cuenta (`https://urs.earthdata.nasa.gov/approve_app?client_id=e2WVk8Pw6weeLUKZYOxvTQ`); sin eso todo da 403 `EULA Acceptance Failure`.
+- Leer el NetCDF requiere `h5py`. La variable `precipitation` tiene forma (tiempo, lon, lat); se toma la celda más cercana al centroide.
+- Unidades: `precipitation` viene en **mm/hora**; mm/mes = valor × 24 × días del mes. Valor ausente: -9999,9.
+- Descartado: Hydrology Data Rods (discontinuado). OPeNDAP directo (`gpm1.gesdisc...`) dio 401 y luego timeout de conexión: no usarlo.
+- Alternativa diaria: `GPM_3IMERGDF` v07, solo si el mensual no basta.
+- Ventana: 1998 (el producto) hasta el año actual; en el proyecto, desde 2000.
 
 ### MODIS (ORNL): formato verificado, límite de fechas sin confirmar
 - Fechas disponibles: `https://modis.ornl.gov/rst/api/v1/MOD13Q1/dates?latitude=..&longitude=..` (la serie empieza el 2000-02-18).
@@ -121,6 +125,5 @@ Se exige al menos un recurso de NASA: se cumple con POWER, IMERG y MODIS.
 
 ## Pendiente de verificar
 
-- Descarga real de datos de IMERG con cuenta de Earthdata (probar con un solo año).
 - Límite de fechas por petición del servicio MODIS del ORNL (los rangos de 3 y 12 fechas fallaron por tiempo).
 - Fuente y valores de los umbrales de cada leguminosa (guisante, lenteja, garbanzo, yeros, veza-avena): se necesitan solo cuando se pase a procesar.

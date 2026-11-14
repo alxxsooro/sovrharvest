@@ -93,7 +93,7 @@ Solo la serie mensual, en mm/mes (ya convertida desde mm/hora):
 
 **Decisión por confirmar con B:** propongo que los indicadores `lluvia_otono_mm` y `lluvia_primavera_mm` salgan de **POWER**, para que los 40 años sean de una sola fuente y comparables. IMERG (más fino, pero solo desde 2000) queda como contraste, y se puede usar para los últimos 15 años si B prefiere. Mezclar las dos fuentes en una misma serie introduciría saltos artificiales.
 
-Estado de la descarga: necesita cuenta de Earthdata y todavía no está probada con credenciales reales. El bloque puede llegar con `estado: error`.
+Estado de la descarga: **verificada** (24 meses en 84 s, por Harmony). Necesita un token de Earthdata en `EARTHDATA_TOKEN`; si falta, el bloque llega con `estado: error`.
 
 ## 5. NASA MODIS → `vegetacion` (bloque nuevo, 2000 en adelante, 250 m)
 

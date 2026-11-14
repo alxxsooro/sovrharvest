@@ -17,8 +17,8 @@ SIGPAC = "https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfo/{}/{}
 POWER = "https://power.larc.nasa.gov/api/temporal/daily/point"
 SOILGRIDS = "https://rest.isric.org/soilgrids/v2.0/properties/query"
 MODIS = "https://modis.ornl.gov/rst/api/v1/MOD13Q1"
-IMERG = ("https://gpm1.gesdisc.eosdis.nasa.gov/opendap/GPM_L3/GPM_3IMERGM.07/{y}/"
-         "3B-MO.MS.MRG.3IMERG.{y}{m:02d}01-S000000-E235959.{m:02d}.V07B.HDF5.ascii?precipitation[0:0][{lo}:{lo}][{la}:{la}]")
+HARMONY = "https://harmony.earthdata.nasa.gov"
+IMERG_MENSUAL = "C2723754851-GES_DISC"  # GPM_3IMERGM v07
 
 POWER_PARAMS = {  # parametro: unidad
     "T2M_MAX": "°C", "T2M_MIN": "°C", "PRECTOTCORR": "mm/día", "EVPTRNS": "MJ/m²/día",
@@ -115,27 +115,57 @@ def f_soilgrids(lat, lon):
 
 
 def f_imerg(lat, lon, anio_ini, anio_fin):
+    """IMERG mensual (GPM_3IMERGM v07) por Harmony: subconjunto espacial de ~45 KB por mes."""
     token = os.environ.get("EARTHDATA_TOKEN")
     if not token:
         raise RuntimeError("Falta la variable de entorno EARTHDATA_TOKEN (cuenta gratuita de Earthdata)")
-    lo, la = math.floor((lon + 180) / 0.1), math.floor((lat + 90) / 0.1)
-    hoy = date.today()
+    try:
+        import h5py
+    except ImportError:
+        raise RuntimeError("Falta h5py (pip install h5py)")
+    H = {"Authorization": f"Bearer {token}"}
     datos, ausentes, bruto = [], 0, {}
-    for y in range(max(anio_ini, 2000), anio_fin + 1):
-        for m in range(1, 13):
-            if date(y, m, 1) >= date(hoy.year, hoy.month, 1):
+    hoy = date.today()
+    for a0 in range(max(anio_ini, 2000), anio_fin + 1, 6):  # trabajos de 6 años como máximo
+        a1 = min(a0 + 5, anio_fin)
+        params = [("subset", f"lat({lat - 0.06:.4f}:{lat + 0.06:.4f})"), ("subset", f"lon({lon - 0.06:.4f}:{lon + 0.06:.4f})"),
+                  ("subset", f'time("{a0}-01-01T00:00:00Z":"{a1}-12-31T23:59:59Z")'), ("format", "application/x-netcdf4")]
+        r = requests.get(f"{HARMONY}/{IMERG_MENSUAL}/ogc-api-coverages/1.0.0/collections/Grid%2Fprecipitation/coverage/rangeset",
+                         params=params, headers=H, timeout=60)
+        r.raise_for_status()
+        job = r.json()["jobID"]
+        t0 = time.time()
+        while True:
+            j = http_get(f"{HARMONY}/jobs/{job}", timeout=30, headers=H).json()
+            if j["status"] in ("successful", "complete_with_errors"):
                 break
-            url = IMERG.format(y=y, m=m, lo=lo, la=la)
-            txt = http_get(url, timeout=60, headers={"Authorization": f"Bearer {token}"}).text
-            bruto[f"{y}-{m:02d}"] = txt
-            v = float(re.findall(r"-?\d+\.\d+(?:e[+-]?\d+)?", txt.split("\n", 1)[-1])[-1])
+            if j["status"] in ("failed", "canceled") or time.time() - t0 > 900:
+                raise RuntimeError(f"Harmony {j['status']}: {j.get('message', '')[:200]}")
+            time.sleep(5)
+        for l in (l for l in j["links"] if l.get("rel") == "data"):
+            m = re.search(r"3IMERG\.(\d{4})(\d{2})01", l["href"])
+            y, mo = int(m.group(1)), int(m.group(2))
+            if date(y, mo, 1) >= date(hoy.year, hoy.month, 1):
+                continue
+            blob = http_get(l["href"], timeout=120, headers=H).content
+            tmp = os.path.join(os.environ.get("TEMP", "."), f"imerg_{y}{mo:02d}.nc4")
+            with open(tmp, "wb") as f:
+                f.write(blob)
+            with h5py.File(tmp) as h:
+                g = h["Grid"]
+                i = int(abs(g["lon"][...] - lon).argmin()); k = int(abs(g["lat"][...] - lat).argmin())
+                v = float(g["precipitation"][0, i, k])
+                celda = [float(g["lat"][k]), float(g["lon"][i])]
+            os.remove(tmp)
+            bruto[f"{y}-{mo:02d}"] = {"valor_mm_h": v, "celda_lat_lon": celda}
             if v <= -9999:
                 ausentes += 1
                 continue
-            datos.append([f"{y}-{m:02d}", round(v * 24 * calendar.monthrange(y, m)[1], 2)])  # mm/h -> mm/mes
+            datos.append([f"{y}-{mo:02d}", round(v * 24 * calendar.monthrange(y, mo)[1], 2)])  # mm/h -> mm/mes
+    datos.sort()
     return {"bruto": bruto, "series": {"precipitacion_mensual": {"unidad": "mm/mes", "datos": datos}},
-            "ausentes_descartados": ausentes, "resolucion": "~10 km",
-            "nota": "SIN PROBAR con credenciales reales"}
+            "ausentes_descartados": ausentes, "resolucion": "~10 km (0,1 grados)",
+            "nota": "Vía Harmony (subconjunto espacial). mm/hora convertido a mm/mes."}
 
 
 def _modis_valor(lat, lon, modis_date):
