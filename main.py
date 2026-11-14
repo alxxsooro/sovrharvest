@@ -121,7 +121,8 @@ def sigpac(
     except HTTPException as e:
         if e.status_code == 502:
             return JSONResponse(status_code=404, content={
-                "error": "No existe esa parcela en el SIGPAC (o el SIGPAC no responde)."})
+                "error": "No existe esa parcela en el SIGPAC (o el SIGPAC no responde).",
+                "detalle": str(e.detail)})
         raise
 
     rec = r["sigpac"].get("bruto", {})

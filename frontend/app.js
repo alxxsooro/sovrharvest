@@ -90,7 +90,11 @@ async function buscarSigpac(ref) {
   } catch { /* sin ejemplos */ }
   if (CFG.API_URL) {
     const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac?${new URLSearchParams(ref)}`);
-    if (r.status === 404) throw new Error("No existe esa parcela en el SIGPAC. Revisa los números.");
+    if (r.status === 404) {
+      const j = await r.json().catch(() => ({}));
+      console.warn("SIGPAC:", j.detalle || j.error);
+      throw new Error(`No encontramos esa parcela en el SIGPAC. Revisa los números.${j.detalle ? ` (${j.detalle})` : ""}`);
+    }
     if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
     return r.json();
   }
