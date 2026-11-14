@@ -32,7 +32,7 @@ Devuelve un JSON con la misma forma que `ejemplo.json`, con `"origen": "api"`. H
 | --- | --- | --- |
 | `parcela` | `lat`, `lon`, `nombre`, `rotacion_actual`, `riego`, `restricciones`, `prioridad` | Lo que ha metido el agricultor |
 | `suelo` | `ph`, `arcilla_pct`, `arena_pct`, `limo_pct`, `carbono_organico_g_kg`, `nitrogeno_g_kg`, `calizo`, `textura` | De SoilGrids (0-30 cm). `calizo` = pH > 7,5 como aproximación |
-| `clima` | `anios` y una lista por indicador, un valor por año en el mismo orden | De NASA POWER |
+| `clima` | `anios` y una lista por indicador, un valor por año en el mismo orden | Temperatura de NASA POWER y lluvia de NASA IMERG. Referente de datos: `datos/RECOGIDA_DE_DATOS.md` |
 | `clima.resumen` | Medias de los últimos 40 y 15 años | Para la comparación "el clima ha cambiado" |
 | `economia` | `precio_n_defecto_eur_kg`, `precio_n_min`, `precio_n_max` | Para el slider del precio del nitrógeno |
 | `rotacion_actual` | `valor_eur_ha_3c`, `anios_buenos_40`, `anios_buenos_15` | La referencia con la que se compara |
