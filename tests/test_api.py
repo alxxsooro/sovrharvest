@@ -43,3 +43,10 @@ def test_analyze_no_descarta_por_mercado():
 
 def test_analyze_sin_coordenadas_da_error():
     assert client.get("/analyze").status_code == 422
+
+
+def test_analyze_devuelve_factores():
+    d = client.get("/analyze", params={"lat": 41.88, "lon": -5.04}).json()
+    for item in d["ranking"]:
+        assert {"sequia", "calor", "heladas", "suelo", "dinero"} == set(item["factores"])
+    assert all(x["factor"] == "suelo" for x in d["descartadas"])

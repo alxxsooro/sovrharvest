@@ -70,7 +70,8 @@ def analyze(
         origen = "ejemplo"
         aviso  = "DATOS DE EJEMPLO inventados para desarrollar. No son datos reales de NASA ni SoilGrids."
 
-    resultado = run_motor(parcela, suelo, clima)
+    precio_n  = _EJEMPLO["economia"]["precio_n"]["valor_eur_kg_n"]
+    resultado = run_motor(parcela, suelo, clima, precio_n_eur_kg=precio_n)
 
     return {
         "origen":        origen,

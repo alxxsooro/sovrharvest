@@ -66,6 +66,24 @@ S_HEL_INV   = "heladas_invierno_menos8"
 S_HEL_TARD  = "heladas_tardias"
 _SERIES = (S_OTONO, S_PRIMAVERA, S_CALOR, S_HEL_INV, S_HEL_TARD)
 
+# Factor de la tabla comparativa (contrato v2) al que pertenece cada riesgo.
+# La primavera muy húmeda (rabia del garbanzo) no tiene fila propia: va en motivos.
+_FACTOR_DE_SERIE = {
+    (S_PRIMAVERA, "min"): "sequia",
+    (S_OTONO, "min"):     "sequia",
+    (S_CALOR, "max"):     "calor",
+    (S_HEL_TARD, "max"):  "heladas",
+    (S_HEL_INV, "max"):   "heladas",
+}
+
+# Niveles de los factores: fracción de años malos en los últimos 15
+_FRAC_BIEN      = 0.2   # hasta 3 de 15 → bien
+_FRAC_REGULAR   = 0.4   # hasta 6 de 15 → regular; más → mal
+_DINERO_REGULAR = 0.10  # hasta un 10 % menos que la rotación actual → regular
+
+# Precio del N si la API no lo pasa (urea 46 %, Plataforma Tierra, oct. 2026)
+_PRECIO_N_DEFECTO_EUR_KG = 1.14
+
 # Rotación de cereal de referencia (trigo-cebada-trigo).
 # valor_ref: valor en 3 campañas en un año sin incidencias (media provincial
 # CyL, ESYRCE). No cobra el ecorrégimen de rotación con mejorantes.
@@ -331,7 +349,8 @@ def _riesgos(p: dict, secano: bool, umbral_sequia: float | None = None) -> list[
     def add(serie, tipo, umbral, pen, etiqueta, frase, sufijo="con riesgo"):
         if umbral is not None:
             r.append({"serie": serie, "tipo": tipo, "umbral": umbral, "pen": pen,
-                      "etiqueta": etiqueta, "frase": frase, "sufijo": sufijo})
+                      "etiqueta": etiqueta, "frase": frase, "sufijo": sufijo,
+                      "factor": _FACTOR_DE_SERIE.get((serie, tipo))})
 
     if secano:
         add(S_PRIMAVERA, "min", umbral_sequia if umbral_sequia is not None else p["lluvia_prim_min_mm"],
@@ -396,11 +415,16 @@ def _fmt(u: float) -> str:
 # 4. MOTOR PRINCIPAL
 # ---------------------------------------------------------------------------
 
-def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
+def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
+              precio_n_eur_kg: float | None = None) -> dict:
     """
-    Entrada : parcela, suelo, clima  (formato contrato SovrHarvest)
+    Entrada : parcela, suelo, clima  (formato contrato SovrHarvest).
+              suelo o clima pueden ser None si su fuente ha fallado.
+              precio_n_eur_kg: precio de mercado del N (economia.precio_n), para el factor dinero.
     Salida  : dict con rotacion_actual, ranking, descartadas, calendario, avisos
     """
+    clima = clima or {}
+    precio_n = _PRECIO_N_DEFECTO_EUR_KG if precio_n_eur_kg is None else float(precio_n_eur_kg)
     prioridad     = parcela.get("prioridad", "ganar")
     secano        = parcela.get("riego", "secano") != "regadio"
 
@@ -424,6 +448,16 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
     co       = suelo.get("carbono_organico_g_kg")
     n_suelo  = suelo.get("nitrogeno_g_kg")
     factor_mo = _factor_materia_organica(co)
+
+    # ---- Rotación actual: mismo método que las leguminosas --------------------
+    riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]))
+    pen_cereal = min(_penalizacion_clima(riesgos_cereal, series, idx, idx_rec), 0.9)
+    rotacion_actual = {
+        "cultivos":        parcela.get("rotacion_actual", ["trigo", "cebada", "trigo"]),
+        "valor_eur_ha_3c": round(CEREAL["valor_ref"] * (1.0 - pen_cereal), 1),
+        "anios_buenos_40": _contar_buenos_anios(riesgos_cereal, series, idx),
+        "anios_buenos_15": _contar_buenos_anios(riesgos_cereal, series, idx_rec),
+    }
 
     ranking:     list[dict] = []
     descartadas: list[dict] = []
@@ -456,7 +490,8 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
             )
 
         if motivo_descarte:
-            descartadas.append({"cultivo": clave, "nombre": leg["nombre"], "motivo": motivo_descarte})
+            descartadas.append({"cultivo": clave, "nombre": leg["nombre"],
+                                "motivo": motivo_descarte, "factor": "suelo"})
             continue
 
         # ---- FILTROS 2 y 3: riesgo climático ----------------------------------
@@ -486,6 +521,12 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
                                                      ph, calizo, drenaje, arcilla, co, n_suelo),
             "datos_que_faltan":     _datos_que_faltan(clave, leg, suelo, drenaje, secano),
             "revisar_con_tecnico":  leg.get("revisar_con_tecnico", ""),
+            "factores":             _factores(
+                leg, riesgos, series, idx_rec, secano, ph, calizo, drenaje,
+                suelo.get("textura"),
+                valor_base + leg["credito_n_kg_ha"] * precio_n,
+                rotacion_actual["valor_eur_ha_3c"],
+            ),
             "_score_val":           _score(valor_base, anios_buenos_15, n_rec, prioridad,
                                            leg["mejora_suelo_bonus"] * factor_mo),
         })
@@ -494,16 +535,6 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
     for i, item in enumerate(ranking):
         item["puesto"] = i + 1
         del item["_score_val"]
-
-    # ---- Rotación actual: mismo método que las leguminosas --------------------
-    riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]))
-    pen_cereal = min(_penalizacion_clima(riesgos_cereal, series, idx, idx_rec), 0.9)
-    rotacion_actual = {
-        "cultivos":        parcela.get("rotacion_actual", ["trigo", "cebada", "trigo"]),
-        "valor_eur_ha_3c": round(CEREAL["valor_ref"] * (1.0 - pen_cereal), 1),
-        "anios_buenos_40": _contar_buenos_anios(riesgos_cereal, series, idx),
-        "anios_buenos_15": _contar_buenos_anios(riesgos_cereal, series, idx_rec),
-    }
 
     avisos = _avisos() + avisos_suelo + avisos_clima
     if not secano:
@@ -534,7 +565,145 @@ def _score(valor_base: float, buenos_15: int, n_rec: int, prioridad: str, bonus_
 
 
 # ---------------------------------------------------------------------------
-# 5. FRASES Y TEXTOS
+# 5. FACTORES (tabla comparativa de la interfaz)
+# ---------------------------------------------------------------------------
+
+def _num(x: float, decimales: int = 1) -> str:
+    """Número con coma decimal, como se escribe en España."""
+    return f"{x:.{decimales}f}".replace(".", ",")
+
+
+def _mayuscula(texto: str) -> str:
+    if texto.startswith("pH"):
+        return texto
+    return texto[:1].upper() + texto[1:]
+
+
+def _nivel(malos: int, n: int) -> str:
+    frac = malos / n
+    if frac <= _FRAC_BIEN:
+        return "bien"
+    if frac <= _FRAC_REGULAR:
+        return "regular"
+    return "mal"
+
+
+def _anios_malos(riesgos: list[dict], series: dict, idx: list[int]) -> int:
+    """Años en los que falla al menos uno de los riesgos dados."""
+    return sum(
+        1 for i in idx
+        if any(series.get(r["serie"]) is not None and _es_malo(series[r["serie"]][i], r) for r in riesgos)
+    )
+
+
+def _factores(
+    leg: dict,
+    riesgos: list[dict],
+    series: dict,
+    idx_rec: list[int],
+    secano: bool,
+    ph: float | None,
+    calizo: bool,
+    drenaje: str,
+    textura: str | None,
+    valor_total: float,
+    valor_actual: float,
+) -> dict:
+    """
+    Una nota por factor: {"nivel": "bien" | "regular" | "mal", "texto": "..."}.
+    Si no hay datos para juzgar un factor, no se incluye (la interfaz pinta "Sin dato").
+    """
+    f: dict[str, dict] = {}
+    n = len(idx_rec)
+
+    def evaluables(factor: str, serie: str | None = None) -> list[dict]:
+        return [r for r in riesgos
+                if r["factor"] == factor and series.get(r["serie"]) is not None
+                and (serie is None or r["serie"] == serie)]
+
+    # ---- Sequía (primavera seca y, en siembras de otoño, otoño seco) ----------
+    if not secano:
+        f["sequia"] = {"nivel": "bien", "texto": "Con riego no depende de la lluvia"}
+    elif n and evaluables("sequia"):
+        k = _anios_malos(evaluables("sequia"), series, idx_rec)
+        k_prim = _anios_malos(evaluables("sequia", S_PRIMAVERA), series, idx_rec)
+        k_oto = _anios_malos(evaluables("sequia", S_OTONO), series, idx_rec)
+        nivel = _nivel(k, n)
+        partes = []
+        if k == 0:
+            partes.append(f"Ninguna primavera seca le afectó en los últimos {n} años")
+        elif k_prim and nivel == "bien":
+            partes.append(f"Solo le faltó lluvia en {k_prim} de las últimas {n} primaveras")
+        elif k_prim:
+            partes.append(f"Le faltó lluvia en {k_prim} de las últimas {n} primaveras")
+        if k_oto:
+            partes.append(f"otoño demasiado seco para nacer en {k_oto} de {n} años")
+        f["sequia"] = {"nivel": nivel, "texto": _mayuscula("; ".join(partes))}
+
+    # ---- Calor en floración ------------------------------------------------------
+    if n and evaluables("calor"):
+        k = _anios_malos(evaluables("calor"), series, idx_rec)
+        nivel = _nivel(k, n)
+        if k == 0:
+            texto = f"Ningún mayo con calor dañino en los últimos {n} años"
+        elif nivel == "bien":
+            texto = f"Solo {k} de los últimos {n} mayos con calor fuerte al florecer"
+        else:
+            texto = f"Calor fuerte al florecer en {k} de los últimos {n} años"
+        f["calor"] = {"nivel": nivel, "texto": texto}
+
+    # ---- Heladas (tardías y de invierno) ------------------------------------------
+    if n and evaluables("heladas"):
+        k = _anios_malos(evaluables("heladas"), series, idx_rec)
+        if k == 0:
+            texto = f"Ninguna helada dañina en los últimos {n} años"
+        else:
+            tipos = []
+            if _anios_malos(evaluables("heladas", S_HEL_TARD), series, idx_rec):
+                tipos.append("de primavera")
+            if _anios_malos(evaluables("heladas", S_HEL_INV), series, idx_rec):
+                tipos.append("de invierno")
+            nivel = _nivel(k, n)
+            solo = "Solo " if nivel == "bien" else ""
+            texto = f"{solo}{k} de los últimos {n} años con heladas dañinas ({' y '.join(tipos)})"
+        f["heladas"] = {"nivel": _nivel(k, n), "texto": texto}
+
+    # ---- Suelo -------------------------------------------------------------------
+    problemas = []
+    if calizo and leg["penaliza_caliza"]:
+        problemas.append("suelo calizo: riesgo de hojas amarillas (clorosis)")
+    if leg["requiere_drenaje"] and drenaje == "malo":
+        problemas.append("suelo pesado: se encharca en años lluviosos")
+    if problemas:
+        f["suelo"] = {"nivel": "regular" if len(problemas) == 1 else "mal",
+                      "texto": _mayuscula("; ".join(problemas))}
+    elif ph is not None or drenaje != "desconocido":
+        partes = []
+        if ph is not None:
+            partes.append(f"pH {_num(ph)} dentro de su rango")
+        if drenaje == "bueno" and textura:
+            partes.append(f"tierra {textura}, drena bien")
+        elif not leg["requiere_drenaje"] and drenaje == "malo":
+            partes.append("aguanta el suelo pesado")
+        f["suelo"] = {"nivel": "bien", "texto": _mayuscula("; ".join(partes) or "sin problemas de suelo")}
+
+    # ---- Dinero (con el ahorro de nitrógeno, como lo ve el agricultor) -------------
+    dif = valor_total - valor_actual
+    if dif > 0:
+        f["dinero"] = {"nivel": "bien",
+                       "texto": f"Unos {dif:.0f} € más por hectárea que tu rotación, en 3 campañas"}
+    elif valor_actual and -dif <= _DINERO_REGULAR * valor_actual:
+        f["dinero"] = {"nivel": "regular",
+                       "texto": f"Parecido a tu rotación: unos {-dif:.0f} € menos por hectárea en 3 campañas"}
+    else:
+        f["dinero"] = {"nivel": "mal",
+                       "texto": f"Unos {-dif:.0f} € menos por hectárea que tu rotación, en 3 campañas"}
+
+    return f
+
+
+# ---------------------------------------------------------------------------
+# 6. FRASES Y TEXTOS
 # ---------------------------------------------------------------------------
 
 def _generar_motivos(

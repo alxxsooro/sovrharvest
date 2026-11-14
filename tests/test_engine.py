@@ -8,6 +8,8 @@ Ejecutar: pytest
 
 import copy
 
+import pytest
+
 from motor.engine import LEGUMINOSAS, _PAC_HASTA_70_HA, run_motor
 
 N_ANIOS = 20
@@ -367,3 +369,86 @@ def test_regadio_no_cuenta_la_sequia():
     assert secano["guisante"]["anios_buenos_40"] == 0
     assert por_cultivo(regadio)["guisante"]["anios_buenos_40"] == N_ANIOS
     assert any("regadío" in a for a in regadio["avisos"])
+
+
+# ---------------------------------------------------------------------------
+# 7. Factores (tabla comparativa de la interfaz, contrato v2)
+# ---------------------------------------------------------------------------
+
+FACTORES = {"sequia", "calor", "heladas", "suelo", "dinero"}
+NIVELES = {"bien", "regular", "mal"}
+
+
+def factores(resultado, cultivo):
+    return por_cultivo(resultado)[cultivo]["factores"]
+
+
+def test_cada_leguminosa_trae_sus_cinco_factores():
+    r = motor()
+    for item in r["ranking"]:
+        assert set(item["factores"]) == FACTORES
+        for f in item["factores"].values():
+            assert f["nivel"] in NIVELES
+            assert f["texto"] and f["texto"][0].isupper() or f["texto"].startswith("pH")
+
+
+def test_sin_anios_malos_el_clima_sale_bien():
+    f = factores(motor(), "guisante")
+    for clave in ("sequia", "calor", "heladas"):
+        assert f[clave]["nivel"] == "bien"
+        assert f[clave]["texto"].startswith("Ning")
+
+
+@pytest.mark.parametrize("k, nivel", [(3, "bien"), (5, "regular"), (6, "regular"), (8, "mal")])
+def test_nivel_de_sequia_segun_anios_malos(k, nivel):
+    c = clima(lluvia_primavera_mm=con_anios_malos("lluvia_primavera_mm", 40.0, k=k))
+    f = factores(motor(c=c), "guisante")["sequia"]
+    assert f["nivel"] == nivel
+    assert f" {k} de las últimas 15" in f["texto"]
+
+
+def test_heladas_juntan_las_de_primavera_y_las_de_invierno():
+    c = clima(
+        heladas_tardias=con_anios_malos("heladas_tardias", 30, k=3),
+        heladas_invierno_menos8=[0] * (N_ANIOS - 6) + [12] * 3 + [0] * 3,
+    )
+    f = factores(motor(c=c), "guisante")["heladas"]
+    assert f["nivel"] == "regular"          # 6 de 15 años con alguna helada dañina
+    assert "de primavera" in f["texto"] and "de invierno" in f["texto"]
+
+
+def test_en_regadio_la_sequia_sale_bien():
+    c = clima(lluvia_primavera_mm=[40.0] * N_ANIOS)
+    f = factores(motor(p=parcela(riego="regadio"), c=c), "guisante")["sequia"]
+    assert f["nivel"] == "bien"
+    assert "riego" in f["texto"]
+
+
+def test_sin_clima_no_se_juzga_el_clima():
+    f = factores(motor(c={}), "guisante")
+    assert set(f) == {"suelo", "dinero"}
+
+
+def test_factor_suelo():
+    assert factores(motor(), "guisante")["suelo"]["nivel"] == "bien"
+    assert factores(motor(), "guisante")["suelo"]["texto"].startswith("pH 6,5")
+    calizo = motor(s=suelo(calizo=True))
+    assert factores(calizo, "guisante")["suelo"]["nivel"] == "regular"
+    assert "clorosis" in factores(calizo, "guisante")["suelo"]["texto"]
+    assert factores(calizo, "lenteja")["suelo"]["nivel"] == "bien"
+    calizo_y_pesado = motor(s=suelo(calizo=True, arcilla_pct=45))
+    assert factores(calizo_y_pesado, "guisante")["suelo"]["nivel"] == "mal"
+    assert "suelo" not in factores(run_motor(parcela(), None, clima()), "guisante")
+
+
+@pytest.mark.parametrize("precio_n, nivel", [(3.0, "bien"), (2.0, "regular"), (0.0, "mal")])
+def test_factor_dinero_cuenta_el_ahorro_de_nitrogeno(precio_n, nivel):
+    # Yeros sin años malos: 124,3 €/ha + 25 kg N × precio, frente a 180 €/ha de la rotación actual
+    r = run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=precio_n)
+    assert factores(r, "yeros")["dinero"]["nivel"] == nivel
+
+
+def test_descartadas_dicen_su_factor():
+    r = motor(s=suelo(calizo=True, arcilla_pct=58))
+    assert r["descartadas"]
+    assert all(d["factor"] == "suelo" for d in r["descartadas"])
