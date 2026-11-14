@@ -433,7 +433,7 @@ async function pincharMapa(e) {
   if (!CFG.API_URL) { aviso("Para ver otras parcelas hace falta conectar la API."); return; }
   if (estado.buscandoClic) return;
   estado.buscandoClic = true;
-  const marca = L.circleMarker(e.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#2f6e99", fillOpacity: 1 }).addTo(estado.mapas["mapa-parcela"]);
+  $("#mapa-parcela").classList.add("buscando");
   pintarFicha({}, true);
   try {
     const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/punto?${new URLSearchParams({ lat: e.latlng.lat, lon: e.latlng.lng })}`);
@@ -444,7 +444,7 @@ async function pincharMapa(e) {
   } catch (err) {
     pintarFicha(activa());
     aviso(err.message);
-  } finally { marca.remove(); estado.buscandoClic = false; }
+  } finally { $("#mapa-parcela").classList.remove("buscando"); estado.buscandoClic = false; }
 }
 
 function aviso(texto) {
@@ -579,6 +579,7 @@ function pintar(d) {
   pintarZonas();
   estado.simLeg = null;
   pintarSimulador(d); pintarSanidad(d); pintarCerealDespues(d);
+  estado.riesgoPintado = false;
 }
 
 function insignias(d) {
@@ -943,55 +944,130 @@ function pintarTierra(s) {
 // ---------- 7. la mejor legumbre en cada zona de Castilla y León ----------
 const COLOR_LEG = { lenteja: "#a65628", garbanzo: "#e6a01e", guisante: "#2e9e44", veza_avena: "#6f57c9", yeros: "#1c8fd1", altramuz: "#e0457b" };
 const INICIAL_LEG = { lenteja: "L", garbanzo: "G", guisante: "Gu", veza_avena: "V", yeros: "Y", altramuz: "A" };
-let zonasPedidas = false;
+const COLOR_CULTIVO = { ...COLOR_LEG, habas: "#8a6d3b", trigo: "#ecd9a0", cebada: "#e2cf9d", centeno: "#ddd2b6", avena: "#ddd2b6", triticale: "#ddd2b6", girasol: "#f3dc6b", colza: "#e9e27a", alfalfa: "#b9d7a8", barbecho: "#efe8da", otro: "#d7d9d2" };
+const NOMBRE_GRUPO = { trigo: "Trigo", cebada: "Cebada", centeno: "Centeno", avena: "Avena", triticale: "Triticale", girasol: "Girasol", colza: "Colza", alfalfa: "Alfalfa", barbecho: "Barbecho", habas: "Habas", otro: "Otro cultivo" };
+const nombreGrupo = (g) => NOMBRE_GRUPO[g] || nombre(g);
+const api = (ruta) => `${CFG.API_URL.replace(/\/$/, "")}${ruta}`;
+const cm = { mapa: null, provincias: null, parcelas: null, teselas: {}, ha: null, filtro: "todas", ganan: null, verGanan: false };
 
 async function pintarZonas() {
-  const caja = $("#zonas");
-  if (!caja || !CFG.API_URL) { $("#bloque-zonas")?.setAttribute("hidden", ""); return; }
+  if (!CFG.API_URL) { $("#bloque-zonas").hidden = true; return; }
+  $("#bloque-zonas").hidden = false;
   try {
-    const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/zonas`);
-    if (r.status === 202) {
-      const e = await r.json();
-      caja.innerHTML = `<div class="zonas-cargando"><div class="zonas-cargando__barra"><i style="width:${(e.hechos / e.total) * 100}%"></i></div>
-        <p>Calculando la mejor legumbre en ${e.total} zonas de cereal con el clima de NASA de cada una: ${e.hechos} de ${e.total}. Tarda unos minutos solo la primera vez.</p></div>`;
-      $("#bloque-zonas").hidden = false;
-      setTimeout(pintarZonas, 4000);
-      return;
-    }
-    if (!r.ok) throw new Error();
-    const z = await r.json();
-    if (!z.puntos?.length) throw new Error();
-    if (!geoCyl) geoCyl = await cargarProvincias();
-    caja.innerHTML = mapaZonasSVG(z);
-    $("#bloque-zonas").hidden = false;
-  } catch { $("#bloque-zonas").hidden = true; }
+    if (!cm.ha) cm.ha = await (await fetch(api("/cultivos/provincias"))).json();
+  } catch { $("#bloque-zonas").hidden = true; return; }
+  if (!geoCyl) geoCyl = await cargarProvincias();
+  if (!cm.mapa) {
+    $("#zonas").innerHTML = `
+      <div class="cultivos-barra">
+        <div class="cultivos-filtros" role="radiogroup" aria-label="Qué ver">
+          <button type="button" role="radio" data-f="todas" aria-checked="true">La que más se siembra</button>
+          ${["guisante", "lenteja", "garbanzo", "veza_avena", "yeros"].map((c) => `<button type="button" role="radio" data-f="${c}" aria-checked="false"><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}</button>`).join("")}
+        </div>
+        <label class="cultivos-ganan"><input type="checkbox" id="ver-ganan"> Dónde más ganaría cada una</label>
+      </div>
+      <div class="cultivos-marco"><div id="mapa-cultivos" class="mapa mapa--cultivos"></div>
+        <div class="cultivos-pista" id="cultivos-pista">Acerca el mapa a una zona para ver qué hay sembrado en cada parcela</div>
+        <div class="cultivos-leyenda" id="cultivos-leyenda"></div></div>
+      <p class="cultivos-fuente">Por provincias: superficie de secano del Anuario de Estadística del MAPA. De cerca: lo que cada agricultor declaró en la PAC en cada parcela (capa «Cultivo declarado» del SIGPAC, FEGA).</p>`;
+    cm.mapa = L.map("mapa-cultivos", { zoomControl: true, scrollWheelZoom: false, minZoom: 6, maxZoom: 17 }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "© OpenStreetMap · © CARTO" }).addTo(cm.mapa);
+    cm.mapa.on("focus click", () => cm.mapa.scrollWheelZoom.enable());
+    cm.parcelas = L.layerGroup().addTo(cm.mapa);
+    cm.mapa.on("moveend", cargarParcelasVisibles);
+    $("#zonas").querySelectorAll(".cultivos-filtros button").forEach((b) => (b.onclick = () => {
+      cm.filtro = b.dataset.f;
+      $("#zonas").querySelectorAll(".cultivos-filtros button").forEach((x) => x.setAttribute("aria-checked", x === b));
+      estilarProvincias(); pintarGanan();
+    }));
+    $("#ver-ganan").onchange = (e) => { cm.verGanan = e.target.checked; pintarGanan(); };
+    if (estado.parcela?.centro) L.marker([estado.parcela.centro.lat, estado.parcela.centro.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:#b83a2c">${ico("i-pin")}</span>`, iconSize: [36, 36], iconAnchor: [18, 34] }), title: "Tu parcela" }).addTo(cm.mapa).bindTooltip("Tu parcela");
+  }
+  if (cm.provincias) cm.provincias.remove();
+  cm.provincias = L.geoJSON(geoCyl, { style: estiloProvincia, onEachFeature: (f, capa) => capa.bindTooltip(() => tooltipProvincia(f), { sticky: true, className: "tip-cultivos" }) }).addTo(cm.mapa);
+  estilarProvincias();
+  setTimeout(() => cm.mapa.invalidateSize(), 50);
 }
 
-function mapaZonasSVG(z) {
-  const W = 640, H = 430, x0 = -7.1, x1 = -1.75, y0 = 40.05, y1 = 43.25;
-  const k = Math.cos((41.6 * Math.PI) / 180), s = Math.min(W / ((x1 - x0) * k), H / (y1 - y0));
-  const X = (lon) => (lon - x0) * k * s, Y = (lat) => (y1 - lat) * s;
-  const path = (f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map((pol) => pol.map((r) => "M" + r.map(([lo, la]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join("L") + "Z").join("")).join("");
-  const provs = geoCyl.features.map((f) => `<path d="${path(f)}" class="zona-prov"/>`).join("");
-  const etiquetas = geoCyl.features.map((f) => {
-    const pts = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates.reduce((a, b) => (b[0].length > a[0].length ? b : a))[0];
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return `<text class="zona-prov__nombre" x="${X((Math.min(...xs) + Math.max(...xs)) / 2).toFixed(0)}" y="${Y(Math.max(...ys) - 0.12).toFixed(0)}">${esc(f.properties.nombre)}</text>`;
-  }).join("");
-  const cuenta = {};
-  const puntos = z.puntos.map((p) => {
-    const c = p.mejor; cuenta[c] = (cuenta[c] || 0) + 1;
-    const top3 = p.ranking.slice(0, 3).map((x, i) => `${i + 1}. ${nombre(x.cultivo)}`).join(" · ");
-    const t = `${p.nombre}: ${top3}`;
-    return `<g class="zona-punto" tabindex="0" data-globo="${esc(t)}" aria-label="${esc(t)}" transform="translate(${X(p.lon).toFixed(1)},${Y(p.lat).toFixed(1)})">
-      <circle r="13" fill="${COLOR_LEG[c] || "#888"}"/><text dy="4">${INICIAL_LEG[c] || "?"}</text></g>`;
-  }).join("");
-  const mia = estado.parcela?.centro ? `<g class="zona-mia" transform="translate(${X(estado.parcela.centro.lon).toFixed(1)},${Y(estado.parcela.centro.lat).toFixed(1)})"><circle r="7"/><text x="12" dy="4">Tu parcela</text></g>` : "";
-  const leyenda = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<li><i style="background:${COLOR_LEG[c]}">${INICIAL_LEG[c]}</i><b>${esc(nombre(c))}</b><span>${n} ${n === 1 ? "zona" : "zonas"}</span></li>`).join("");
-  return `<div class="zonas-marco">
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de la mejor legumbre por zona de Castilla y León">${provs}${etiquetas}${puntos}${mia}</svg>
-    <div class="zonas-lado"><p class="zonas-lado__titulo">La que más gana en cada zona</p><ul class="zonas-leyenda">${leyenda}</ul>
-    <p class="zonas-lado__nota">Pasa el ratón o toca un círculo para ver las tres mejores de esa zona.</p></div></div>`;
+const haProv = (cultivo, cod) => Number(cm.ha?.hectareas?.[cultivo]?.[String(cod)] || 0);
+const LEG_MAPA = ["guisante", "lenteja", "garbanzo", "veza_avena", "yeros"];
+function dominante(cod) {
+  const v = LEG_MAPA.map((c) => [c, haProv(c, cod)]).sort((a, b) => b[1] - a[1]);
+  const total = v.reduce((a, x) => a + x[1], 0);
+  return { cultivo: v[0][0], ha: v[0][1], cuota: total ? v[0][1] / total : 0, total };
+}
+function estiloProvincia(f) {
+  const cod = Number(f.properties.codigo);
+  if (cm.filtro === "todas") {
+    const d = dominante(cod);
+    return { color: "#fff", weight: 2, fillColor: COLOR_LEG[d.cultivo], fillOpacity: 0.25 + 0.5 * d.cuota };
+  }
+  const max = Math.max(...Object.keys(cm.ha.provincias).map((k) => haProv(cm.filtro, k)), 1);
+  const v = haProv(cm.filtro, cod) / max;
+  return { color: "#fff", weight: 2, fillColor: COLOR_LEG[cm.filtro], fillOpacity: v > 0 ? 0.08 + 0.72 * v : 0.03 };
+}
+function estilarProvincias() {
+  if (!cm.provincias) return;
+  if (cm.mapa.getZoom() >= 13) cm.provincias.setStyle({ fillOpacity: 0, weight: 1.5, color: "#6b7466" });
+  else cm.provincias.setStyle(estiloProvincia);
+  pintarLeyendaCultivos();
+}
+function tooltipProvincia(f) {
+  const cod = f.properties.codigo;
+  const filas = LEG_MAPA.map((c) => [c, haProv(c, cod)]).sort((a, b) => b[1] - a[1]);
+  return `<b>${esc(f.properties.nombre)}</b><br>${filas.map(([c, h]) => `<span class="tip-fila"><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}<b>${h.toLocaleString("es-ES")} ha</b></span>`).join("")}`;
+}
+function pintarLeyendaCultivos() {
+  const z = cm.mapa.getZoom();
+  const leg = $("#cultivos-leyenda");
+  if (z >= 13) {
+    const grupos = ["guisante", "lenteja", "garbanzo", "veza_avena", "yeros", "altramuz", "trigo", "cebada", "girasol", "barbecho", "otro"];
+    leg.innerHTML = `<b>Qué hay sembrado</b>${grupos.map((g) => `<span><i style="background:${COLOR_CULTIVO[g]}"></i>${esc(nombreGrupo(g))}</span>`).join("")}`;
+  } else if (cm.filtro === "todas") {
+    leg.innerHTML = `<b>La legumbre que más se siembra</b>${LEG_MAPA.map((c) => `<span><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}</span>`).join("")}<small>Color más fuerte: esa legumbre ocupa más parte del total</small>`;
+  } else {
+    leg.innerHTML = `<b>Hectáreas de ${esc(nombre(cm.filtro).toLowerCase())}</b><span class="escala-ha" style="--c:${COLOR_LEG[cm.filtro]}"><i></i>poca → mucha</span>`;
+  }
+  $("#cultivos-pista").hidden = z >= 13;
+}
+
+async function cargarParcelasVisibles() {
+  estilarProvincias();
+  const z = cm.mapa.getZoom();
+  if (z < 13) { cm.parcelas.clearLayers(); cm.teselas = {}; return; }
+  const zt = 14, b = cm.mapa.getBounds();
+  const t = (lat, lon) => ({ x: Math.floor((lon + 180) / 360 * 2 ** zt), y: Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** zt) });
+  const a = t(b.getNorth(), b.getWest()), c = t(b.getSouth(), b.getEast());
+  const visibles = new Set();
+  for (let x = a.x; x <= c.x; x++) for (let y = a.y; y <= c.y; y++) visibles.add(`${zt}/${x}/${y}`);
+  if (visibles.size > 40) { aviso2("Acerca un poco más el mapa para ver las parcelas"); return; }
+  Object.keys(cm.teselas).forEach((k) => { if (!visibles.has(k)) { cm.teselas[k]?.remove?.(); delete cm.teselas[k]; } });
+  $("#cultivos-pista").hidden = true;
+  for (const k of visibles) {
+    if (cm.teselas[k]) continue;
+    cm.teselas[k] = "cargando";
+    fetch(api(`/cultivos/tesela/${k}`)).then((r) => (r.ok ? r.json() : Promise.reject())).then((g) => {
+      if (cm.teselas[k] !== "cargando") return;
+      cm.teselas[k] = L.geoJSON(g, {
+        style: (f) => ({ color: "#ffffff", weight: 0.6, fillColor: COLOR_CULTIVO[f.properties.g] || COLOR_CULTIVO.otro, fillOpacity: LEGUMINOSAS.includes(f.properties.g) ? 0.9 : 0.75 }),
+        onEachFeature: (f, capa) => capa.bindTooltip(esc(nombreGrupo(f.properties.g)), { sticky: true })
+      }).addTo(cm.parcelas);
+    }).catch(() => { delete cm.teselas[k]; aviso2("El SIGPAC no ha respondido para esta zona. Prueba a moverte un poco."); });
+  }
+}
+function aviso2(t) { const p = $("#cultivos-pista"); p.textContent = t; p.hidden = false; }
+
+async function pintarGanan() {
+  if (cm.ganan) { cm.ganan.remove(); cm.ganan = null; }
+  if (!cm.verGanan) return;
+  try {
+    const r = await fetch(api("/zonas"));
+    if (r.status === 202) { const e = await r.json(); aviso2(`Calculando dónde más ganaría cada legumbre: ${e.hechos} de ${e.total} zonas…`); setTimeout(pintarGanan, 4000); return; }
+    const z = await r.json();
+    cm.ganan = L.layerGroup(z.puntos.filter((p) => cm.filtro === "todas" || p.mejor === cm.filtro).map((p) =>
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="ganan" style="background:${COLOR_LEG[p.mejor] || "#888"}">${INICIAL_LEG[p.mejor] || "?"}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+        .bindTooltip(`<b>${esc(p.nombre)}</b><br>La que más ganaría: ${esc(nombre(p.mejor))}<br>${p.ranking.slice(1, 3).map((x, i) => `${i + 2}.ª ${esc(nombre(x.cultivo))}`).join(" · ")}`))).addTo(cm.mapa);
+  } catch { /* sin datos */ }
 }
 
 // ---------- 6. informe de una página para el técnico ----------
@@ -1070,66 +1146,10 @@ function cambiarPestana(id) {
     $(`#tab-${k}`).setAttribute("aria-selected", sel);
     $(`#panel-${k}`).hidden = !sel;
   });
+  if (id === "san" && !estado.riesgoPintado && estado.datos) { estado.riesgoPintado = true; pintarRiesgo(estado.datos); }
+  if (id === "san" && rg.mapa) setTimeout(() => rg.mapa.invalidateSize(), 50);
+  if (id === "reco" && cm.mapa) setTimeout(() => cm.mapa.invalidateSize(), 50);
   $(".pestanas-res").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
-}
-
-// ---------- ¿y si lo hubiera hecho antes? ----------
-estado.simLeg = null;
-function pintarSimulador(d) {
-  const caja = $("#simulador");
-  const h = d.historico, orden = ordenar(d);
-  const conHist = orden.filter((l) => l.historico_margen_eur_ha?.some((v) => v !== null));
-  if (!h?.anios?.length || !conHist.length) {
-    caja.innerHTML = `<div class="sim-vacio">Para simular los años pasados hace falta el clima año a año de tu parcela. Entra con una parcela real y vuelve a analizar.</div>`;
-    return;
-  }
-  if (!conHist.some((l) => l.cultivo === estado.simLeg)) estado.simLeg = conHist[0].cultivo;
-  const l = conHist.find((x) => x.cultivo === estado.simLeg);
-  const actual = d.rotacion_actual.cultivos, plan = l.rotacion;
-  const margenDe = (c, i) => (LEGUMINOSAS.includes(c) ? (c === l.cultivo ? l.historico_margen_eur_ha[i] : null) : (h.cereales[c] || h.cereales.trigo)[i]);
-  const pN = precioN(d);
-  let total = 0, kgN = 0, conDato = 0;
-  const filas = h.anios.map((a, i) => {
-    const cp = plan[i % 3], ca = actual[i % 3];
-    let mp = margenDe(cp, i), ma = margenDe(ca, i);
-    if (mp === null || mp === undefined || ma === null || ma === undefined) return { a, cp, ca, mp: null, ma: null, dif: null, ev: [] };
-    let ahorro = 0, pac = 0;
-    if (i > 0 && LEGUMINOSAS.includes(plan[(i - 1) % 3]) && !LEGUMINOSAS.includes(cp)) { ahorro = l.credito_n_kg_ha * pN; kgN += l.credito_n_kg_ha; }
-    if (LEGUMINOSAS.includes(cp)) pac = h.pac_eur_ha_por_rotacion || 0;
-    mp += ahorro + pac;
-    const dif = mp - ma; total += dif; conDato++;
-    return { a, cp, ca, mp, ma, dif, ahorro, pac, ev: LEGUMINOSAS.includes(cp) ? l.historico_eventos?.[i] || [] : h.eventos_cereal?.[i] || [] };
-  });
-  const validas = filas.filter((f) => f.dif !== null);
-  const maxAbs = Math.max(1, ...validas.map((f) => Math.abs(f.dif)));
-  const mejor = validas.reduce((a, b) => (b.dif > a.dif ? b : a), validas[0]);
-  const peor = validas.reduce((a, b) => (b.dif < a.dif ? b : a), validas[0]);
-  let acumulado = 0;
-  caja.innerHTML = `
-    <div class="sim-elige" role="radiogroup" aria-label="Elige la legumbre">${conHist.map((x) => `<button type="button" role="radio" data-c="${esc(x.cultivo)}" aria-checked="${x.cultivo === l.cultivo}"><i style="background:${COLOR_LEG[x.cultivo] || "#888"}"></i>${esc(nombre(x.cultivo))}</button>`).join("")}</div>
-    <div class="sim-cifras">
-      <div class="${total >= 0 ? "positivo" : "negativo"}"><strong>${total >= 0 ? "+" : "−"}${eur(Math.abs(total))}</strong><span>por hectárea en ${conDato} años, frente a lo que siembras ahora</span></div>
-      <div><strong>${num(kgN, 0)} kg</strong><span>de nitrógeno que no habrías comprado (${eur(kgN * pN)} por hectárea)</span></div>
-      <div><strong>${mejor.a}</strong><span>tu mejor año: ${mejor.dif >= 0 ? "+" : "−"}${eur(Math.abs(mejor.dif))}</span></div>
-      <div><strong>${peor.a}</strong><span>tu peor año: ${peor.dif >= 0 ? "+" : "−"}${eur(Math.abs(peor.dif))}</span></div>
-    </div>
-    <p class="sim-titulo">Lo que habrías ganado o perdido cada campaña, de ${h.anios[0]} a ${h.anios[h.anios.length - 1]}</p>
-    <div class="sim-grafica" style="--n:${filas.length}">
-      <div class="sim-grafica__cero"></div>
-      ${filas.map((f) => {
-        if (f.dif === null) return `<div class="sim-col"><span class="sim-col__vacio">sin dato</span><span class="sim-col__anio">${f.a}</span></div>`;
-        acumulado += f.dif;
-        const alto = (Math.abs(f.dif) / maxAbs) * 50;
-        const t = `${f.a} · Con ${nombre(l.cultivo).toLowerCase()}: ${nombre(f.cp)}, ${eur(f.mp)}${f.ahorro ? ` (con ${eur(f.ahorro)} de abono ahorrado)` : ""}${f.pac ? ` (con ${eur(f.pac)} de ayuda PAC por rotar)` : ""} · Lo de ahora: ${nombre(f.ca)}, ${eur(f.ma)}${f.ev.length ? ` · Ese año: ${f.ev.join(", ").toLowerCase()}` : ""}`;
-        return `<button type="button" class="sim-col" data-globo="${esc(t)}" aria-label="${esc(t)}">
-          <span class="sim-col__barra ${f.dif >= 0 ? "sube" : "baja"}" style="height:${alto}%"></span>
-          <span class="sim-col__cult ${LEGUMINOSAS.includes(f.cp) ? "es-leg" : ""}" style="${LEGUMINOSAS.includes(f.cp) ? `background:${COLOR_LEG[f.cp]}` : ""}">${LEGUMINOSAS.includes(f.cp) ? INICIAL_LEG[f.cp] : nombre(f.cp).charAt(0)}</span>
-          <span class="sim-col__anio">${String(f.a).slice(2)}</span></button>`;
-      }).join("")}
-    </div>
-    <div class="sim-leyenda"><span><i class="sube"></i>Habrías ganado más</span><span><i class="baja"></i>Habrías ganado menos</span><span><b class="sim-col__cult es-leg" style="background:${COLOR_LEG[l.cultivo]}">${INICIAL_LEG[l.cultivo]}</b>Año de ${esc(nombre(l.cultivo).toLowerCase())}</span><span><b class="sim-col__cult">T</b>Año de cereal</span></div>
-    <p class="sim-explica">Cada columna es una campaña. Con tu plan: ${esc(plan.map(nombre).join(" → "))}, y vuelta a empezar. Lo de ahora: ${esc(actual.map(nombre).join(" → "))}. Toca una columna para ver el detalle de ese año.</p>`;
-  caja.querySelectorAll(".sim-elige button").forEach((b) => (b.onclick = () => { estado.simLeg = b.dataset.c; pintarSimulador(d); }));
 }
 
 // ---------- enfermedades ----------
@@ -1201,6 +1221,179 @@ function pintarCerealDespues(d) {
     </div>
     <p class="cereal-nota">Nuestro cálculo de euros solo cuenta el nitrógeno que deja la legumbre, no esta subida de cosecha. Así que <b>la recomendación se queda corta</b>: la ganancia real del cereal suele ser mayor.</p>
     <p class="san-fuente">Fuentes: Vida Rural (Ministerio de Agricultura), ensayos de rotación con guisante en Castilla y León y Navarra; ITACyL.</p>`;
+}
+
+
+// ---------- riesgo de enfermedades ahora (NASA POWER, últimas 2 semanas) ----------
+const rg = { mapa: null, capa: null, circulo: null, radio: 50, filtro: "todas", datos: null };
+const NIVEL_COLOR = { alto: "#b83a2c", medio: "#d99a1e", bajo: "#4f8a3e" };
+const NIVEL_TXT = { alto: "Riesgo alto", medio: "Riesgo medio", bajo: "Riesgo bajo" };
+const ORDEN_NIVEL = { alto: 2, medio: 1, bajo: 0 };
+const distKm = (a, b) => { const R = 6371, dLa = (b.lat - a.lat) * Math.PI / 180, dLo = (b.lon - a.lon) * Math.PI / 180; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+
+async function pintarRiesgo(d) {
+  const caja = $("#riesgo-ahora");
+  if (!CFG.API_URL || !estado.parcela?.centro) { $("#bloque-riesgo").hidden = true; return; }
+  $("#bloque-riesgo").hidden = false;
+  try {
+    const r = await fetch(api("/riesgo/zonas"));
+    if (r.status === 202) {
+      const e = await r.json();
+      caja.innerHTML = `<div class="zonas-cargando"><div class="zonas-cargando__barra"><i style="width:${(e.hechos / (e.total || 1)) * 100}%"></i></div><p>Descargando el tiempo de las últimas semanas de NASA en ${e.total} zonas: ${e.hechos} de ${e.total}. Se hace una vez al día.</p></div>`;
+      setTimeout(() => pintarRiesgo(d), 4000);
+      return;
+    }
+    if (!r.ok) throw new Error();
+    rg.datos = await r.json();
+  } catch { caja.innerHTML = `<div class="sim-vacio">No se ha podido descargar el tiempo de NASA ahora mismo. Vuelve a intentarlo en un rato.</div>`; return; }
+  const E = rg.datos.enfermedades;
+  caja.innerHTML = `
+    <div class="riesgo-barra">
+      <div class="cultivos-filtros" role="radiogroup" aria-label="Qué enfermedades ver">
+        ${[["todas", "Todas"], ["legumbre", "De las legumbres"], ["cereal", "De los cereales"], ...Object.entries(E).map(([k, v]) => [k, v.nombre])].map(([k, t]) => `<button type="button" role="radio" data-f="${k}" aria-checked="${k === rg.filtro}">${esc(t)}</button>`).join("")}
+      </div>
+      <div class="riesgo-radio" role="radiogroup" aria-label="Distancia a tu finca">A ${[25, 50, 100].map((k) => `<button type="button" role="radio" data-r="${k}" aria-checked="${k === rg.radio}">${k} km</button>`).join("")} de tu finca</div>
+    </div>
+    <div class="riesgo-marco">
+      <div class="riesgo-mapa-caja"><div id="mapa-riesgo" class="mapa mapa--riesgo"></div>
+        <div class="riesgo-leyenda">${["alto", "medio", "bajo"].map((n) => `<span><i style="background:${NIVEL_COLOR[n]}"></i>${NIVEL_TXT[n]}</span>`).join("")}</div></div>
+      <aside class="riesgo-lado" id="riesgo-lado"></aside>
+    </div>
+    <p class="cultivos-fuente">Tiempo de NASA POWER hasta el ${new Date(rg.datos.puntos[0]?.hasta || Date.now()).toLocaleDateString("es-ES", { day: "numeric", month: "long" })} (los satélites van unos días por detrás). Los satélites no ven las plagas: miden el tiempo que las hace aparecer. Para los avisos oficiales de plagas detectadas en el campo, consulta el <a href="https://plagas.itacyl.es" target="_blank" rel="noopener">Observatorio de Plagas del ITACyL</a>.</p>`;
+  caja.querySelectorAll(".cultivos-filtros button").forEach((b) => (b.onclick = () => { rg.filtro = b.dataset.f; caja.querySelectorAll(".cultivos-filtros button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
+  caja.querySelectorAll(".riesgo-radio button").forEach((b) => (b.onclick = () => { rg.radio = Number(b.dataset.r); caja.querySelectorAll(".riesgo-radio button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
+  if (rg.mapa) { rg.mapa.remove(); rg.mapa = null; }
+  rg.mapa = L.map("mapa-riesgo", { scrollWheelZoom: false }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "© OpenStreetMap · © CARTO" }).addTo(rg.mapa);
+  if (geoCyl) L.geoJSON(geoCyl, { style: { color: "#9aa38f", weight: 1, fillOpacity: 0 }, interactive: false }).addTo(rg.mapa);
+  const c = estado.parcela.centro;
+  L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:#172219">${ico("i-pin")}</span>`, iconSize: [36, 36], iconAnchor: [18, 34] }) }).addTo(rg.mapa).bindTooltip("Tu finca");
+  dibujarRiesgo(d);
+  setTimeout(() => rg.mapa.invalidateSize(), 50);
+}
+
+const claveVisible = (k) => rg.filtro === "todas" || rg.filtro === k || rg.datos.enfermedades[k].grupo === rg.filtro;
+function nivelPunto(p) {
+  const ks = Object.keys(p.enfermedades).filter(claveVisible);
+  return ks.reduce((m, k) => (ORDEN_NIVEL[p.enfermedades[k].nivel] > ORDEN_NIVEL[m] ? p.enfermedades[k].nivel : m), "bajo");
+}
+
+function dibujarRiesgo(d) {
+  const c = estado.parcela.centro, E = rg.datos.enfermedades;
+  if (rg.capa) rg.capa.remove();
+  if (rg.circulo) rg.circulo.remove();
+  rg.circulo = L.circle([c.lat, c.lon], { radius: rg.radio * 1000, color: "#172219", weight: 1.5, dashArray: "6 6", fillOpacity: 0.04 }).addTo(rg.mapa);
+  rg.capa = L.layerGroup(rg.datos.puntos.map((p) => {
+    const n = nivelPunto(p);
+    const dentro = distKm(c, p) <= rg.radio;
+    const lista = Object.entries(p.enfermedades).filter(([k]) => claveVisible(k)).map(([k, v]) => `<span class="tip-fila"><i style="background:${NIVEL_COLOR[v.nivel]}"></i>${esc(E[k].nombre)}<b>${v.dias ?? "—"} días</b></span>`).join("");
+    return L.circleMarker([p.lat, p.lon], { radius: dentro ? 11 : 8, color: "#fff", weight: 2, fillColor: NIVEL_COLOR[n], fillOpacity: dentro ? 0.95 : 0.55 })
+      .bindTooltip(`<b>${esc(p.nombre)}</b> · ${Math.round(distKm(c, p))} km<br>Días con tiempo favorable en 2 semanas:<br>${lista}`, { className: "tip-cultivos" });
+  })).addTo(rg.mapa);
+  rg.mapa.fitBounds(rg.circulo.getBounds(), { padding: [20, 20], maxZoom: 9 });
+
+  // Resumen dentro del radio: peor nivel de cada enfermedad
+  const cerca = rg.datos.puntos.filter((p) => distKm(c, p) <= rg.radio);
+  const base = cerca.length ? cerca : [rg.datos.puntos.reduce((a, b) => (distKm(c, b) < distKm(c, a) ? b : a))];
+  const resumen = Object.keys(E).filter(claveVisible).map((k) => {
+    const peor = base.reduce((a, p) => (!a || ORDEN_NIVEL[p.enfermedades[k].nivel] > ORDEN_NIVEL[a.enfermedades[k].nivel] || (p.enfermedades[k].nivel === a.enfermedades[k].nivel && (p.enfermedades[k].dias ?? 0) > (a.enfermedades[k].dias ?? 0)) ? p : a), null);
+    return { k, ...peor.enfermedades[k], donde: peor.nombre };
+  }).sort((a, b) => ORDEN_NIVEL[b.nivel] - ORDEN_NIVEL[a.nivel]);
+  const altos = resumen.filter((x) => x.nivel === "alto");
+  const afectados = new Set(altos.flatMap((x) => E[x.k].cultivos));
+  const orden = ordenar(d);
+  const mejorLeg = orden.find((l) => !afectados.has(l.cultivo));
+  const topAfectada = orden[0] && afectados.has(orden[0].cultivo);
+  const cerealMejor = afectados.has("trigo") && !afectados.has("cebada") ? "cebada" : afectados.has("cebada") && !afectados.has("trigo") ? "trigo" : null;
+  $("#riesgo-lado").innerHTML = `
+    <p class="riesgo-lado__titulo">A ${rg.radio} km de tu finca${cerca.length ? ` (${cerca.length} ${cerca.length === 1 ? "zona" : "zonas"})` : " (zona más cercana)"}</p>
+    <ul class="riesgo-lista">${resumen.map((x) => `<li class="riesgo-item riesgo-item--${x.nivel}">
+      <span class="riesgo-item__punto"></span>
+      <span><b>${esc(E[x.k].nombre)}</b><small>Afecta a: ${E[x.k].cultivos.map((cc) => esc(nombreGrupo(cc))).join(", ")}</small></span>
+      <span class="riesgo-item__dato"><b>${x.dias ?? "—"} días</b><small>${x.normal !== null && x.normal !== undefined ? `normal: ${num(x.normal, 0)}` : ""}</small></span></li>`).join("")}</ul>
+    <div class="riesgo-consejo">${ico(altos.length ? "i-mal" : "i-ok")}<p>${altos.length
+      ? `<b>Ahora mismo, ojo con ${esc(altos.map((x) => E[x.k].nombre.toLowerCase()).join(" y "))}.</b> ${topAfectada && mejorLeg ? `Afecta a la ${esc(nombre(orden[0].cultivo).toLowerCase())}, tu primera opción: con este tiempo, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())} es la alternativa más segura.` : mejorLeg ? `Tu mejor opción, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())}, no se ve afectada.` : "Afecta a todas las legumbres que encajan en tu parcela: vigila y consulta a tu técnico."}${cerealMejor ? ` En cereal, mejor ${esc(nombreGrupo(cerealMejor).toLowerCase())}.` : ""}`
+      : `<b>No hay riesgo alto cerca de tu finca.</b> El tiempo de las dos últimas semanas no favorece estas enfermedades más de lo normal. Tu mejor opción sigue siendo la ${esc(nombre(orden[0]?.cultivo || "").toLowerCase())}.`}</p></div>`;
+}
+
+// ---------- ¿y si lo hubiera hecho antes? (rediseño) ----------
+function pintarSimulador(d) {
+  const caja = $("#simulador");
+  const h = d.historico, orden = ordenar(d);
+  const conHist = orden.filter((l) => l.historico_margen_eur_ha?.some((v) => v !== null));
+  if (!h?.anios?.length || !conHist.length) {
+    caja.innerHTML = `<div class="sim-vacio">Para simular los años pasados hace falta el clima año a año de tu parcela. Entra con una parcela real y vuelve a analizar.</div>`;
+    return;
+  }
+  if (!conHist.some((l) => l.cultivo === estado.simLeg)) estado.simLeg = conHist[0].cultivo;
+  const l = conHist.find((x) => x.cultivo === estado.simLeg);
+  const actual = d.rotacion_actual.cultivos, plan = l.rotacion, pN = precioN(d);
+  const margenDe = (c, i) => (LEGUMINOSAS.includes(c) ? (c === l.cultivo ? l.historico_margen_eur_ha[i] : null) : (h.cereales[c] || h.cereales.trigo)[i]);
+  let accP = 0, accA = 0, kgN = 0;
+  const anios = h.anios.map((a, i) => {
+    const cp = plan[i % 3], ca = actual[i % 3];
+    let mp = margenDe(cp, i); const ma = margenDe(ca, i);
+    if (mp == null || ma == null) return { a, cp, ca, falta: true, accP, accA };
+    let extra = 0, ahorro = 0;
+    if (i > 0 && LEGUMINOSAS.includes(plan[(i - 1) % 3]) && !LEGUMINOSAS.includes(cp)) { ahorro = l.credito_n_kg_ha * pN; kgN += l.credito_n_kg_ha; }
+    if (LEGUMINOSAS.includes(cp)) extra = h.pac_eur_ha_por_rotacion || 0;
+    mp += ahorro + extra;
+    accP += mp; accA += ma;
+    return { a, cp, ca, mp, ma, ahorro, extra, accP, accA, ev: LEGUMINOSAS.includes(cp) ? l.historico_eventos?.[i] || [] : h.eventos_cereal?.[i] || [] };
+  });
+  const dif = accP - accA, nom = nombre(l.cultivo).toLowerCase();
+  const legAnios = anios.filter((x) => !x.falta && LEGUMINOSAS.includes(x.cp));
+  const malos = legAnios.filter((x) => x.ev.length);
+  // Gráfica: lo que llevarías ganado de más (o de menos) año a año
+  const W = 760, H = 250, pl = 58, pr = 18, pt = 18, pb = 30, n = anios.length;
+  const serieD = anios.map((x) => (x.falta ? null : x.accP - x.accA));
+  const vs = serieD.filter((v) => v !== null).concat(0);
+  const lim = Math.max(Math.abs(Math.min(...vs)), Math.abs(Math.max(...vs)), 1) * 1.15;
+  const X = (i) => pl + (i / (n - 1)) * (W - pl - pr), Y = (v) => pt + (1 - (v + lim) / (2 * lim)) * (H - pt - pb);
+  const pts = serieD.map((v, i) => (v === null ? null : [X(i), Y(v)])).filter(Boolean);
+  const lineaD = pts.map((p) => p.map((c) => c.toFixed(1)).join(",")).join(" ");
+  const areaD = pts.length ? `${pts[0][0].toFixed(1)},${Y(0).toFixed(1)} ${lineaD} ${pts[pts.length - 1][0].toFixed(1)},${Y(0).toFixed(1)}` : "";
+  const ticks = [lim / 1.15, 0, -lim / 1.15].map((v) => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 0 ? "sim2-cero" : "sim2-rejilla"}"/><text x="${pl - 8}" y="${Y(v) + 4}" class="sim2-eje" text-anchor="end">${v > 0 ? "+" : v < 0 ? "−" : ""}${eur(Math.abs(v))}</text>`).join("");
+  caja.innerHTML = `
+    <div class="sim-elige" role="radiogroup" aria-label="Elige la legumbre">${conHist.map((x) => `<button type="button" role="radio" data-c="${esc(x.cultivo)}" aria-checked="${x.cultivo === l.cultivo}"><i style="background:${COLOR_LEG[x.cultivo] || "#888"}"></i>${esc(nombre(x.cultivo))}</button>`).join("")}</div>
+    <div class="sim2-titular ${dif >= 0 ? "positivo" : "negativo"}">
+      <p>Si en ${h.anios[0]} hubieras empezado a meter ${esc(nom)} cada tres años, hoy tendrías</p>
+      <strong>${dif >= 0 ? "" : "−"}${eur(Math.abs(dif))} ${dif >= 0 ? "más" : "menos"}</strong>
+      <p>por hectárea que sembrando lo de siempre.</p>
+    </div>
+    <div class="sim2-cuerpo">
+      <figure class="sim2-grafica">
+        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea</figcaption>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventaja acumulada con ${esc(nom)} frente a lo de siempre">
+          <defs><clipPath id="sim-arriba"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="sim-abajo"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
+          ${ticks}
+          <polygon points="${areaD}" class="sim2-hueco sube" clip-path="url(#sim-arriba)"/>
+          <polygon points="${areaD}" class="sim2-hueco baja" clip-path="url(#sim-abajo)"/>
+          <polyline points="${lineaD}" class="sim2-linea" style="stroke:var(--tinta)"/>
+          ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" class="sim2-punto"/>`).join("")}
+          ${anios.map((x, i) => (i % 2 === 0 || i === n - 1 ? `<text x="${X(i)}" y="${H - 8}" class="sim2-eje" text-anchor="middle">${x.a}</text>` : "")).join("")}
+          <text x="${W - pr}" y="${pt + 10}" class="sim2-etq" text-anchor="end" style="fill:var(--veza)">Por encima: ganas más con ${esc(nom)}</text>
+          <text x="${W - pr}" y="${H - pb - 6}" class="sim2-etq" text-anchor="end" style="fill:var(--amapola)">Por debajo: ganas menos</text>
+        </svg>
+      </figure>
+      <div class="sim2-datos">
+        <div><strong>${num(kgN, 0)} kg</strong><span>de abono nitrogenado que no habrías comprado (${eur(kgN * pN)}/ha)</span></div>
+        <div><strong>${legAnios.length - malos.length} de ${legAnios.length}</strong><span>años de ${esc(nom)} que salieron bien</span></div>
+        <div><strong>${legAnios.length * 1}</strong><span>veces que habrías cobrado la ayuda de la PAC por rotar</span></div>
+      </div>
+    </div>
+    <p class="sim2-sub">Campaña a campaña · toca un año para ver qué pasó</p>
+    <div class="sim2-tira">${anios.map((x) => {
+      if (x.falta) return `<div class="sim2-anio sim2-anio--vacio"><small>${x.a}</small><span>sin dato</span></div>`;
+      const dd = x.mp - x.ma, leg = LEGUMINOSAS.includes(x.cp);
+      const t = `${x.a}: con tu plan, ${nombreGrupo(x.cp).toLowerCase()} → ${eur(x.mp)}${x.ahorro ? ` (incluye ${eur(x.ahorro)} de abono ahorrado)` : ""}${x.extra ? ` (incluye ${eur(x.extra)} de PAC)` : ""}. Lo de siempre, ${nombreGrupo(x.ca).toLowerCase()} → ${eur(x.ma)}.${x.ev.length ? ` Ese año: ${x.ev.join(", ").toLowerCase()}.` : ""}`;
+      return `<button type="button" class="sim2-anio ${leg ? "es-leg" : ""}" style="${leg ? `--c:${COLOR_LEG[x.cp]}` : ""}" data-globo="${esc(t)}" aria-label="${esc(t)}">
+        <small>${x.a}</small><b>${esc(leg ? nombre(x.cp) : nombreGrupo(x.cp))}</b>
+        <span class="${dd >= 0 ? "positivo" : "negativo"}">${dd >= 0 ? "+" : "−"}${eur(Math.abs(dd))}</span>
+        ${x.ev.length ? `<em title="${esc(x.ev.join(", "))}">${ico("i-mal")}</em>` : ""}</button>`;
+    }).join("")}</div>
+    <p class="sim-explica">Tu plan: ${esc(plan.map(nombre).join(" → "))}, y vuelta a empezar. Lo de siempre: ${esc(actual.map(nombre).join(" → "))}. Cada año usamos el clima real que hubo en tu zona (NASA). Los euros de los cereales que van detrás de la legumbre incluyen el abono que te ahorras.</p>`;
+  caja.querySelectorAll(".sim-elige button").forEach((b) => (b.onclick = () => { estado.simLeg = b.dataset.c; pintarSimulador(d); }));
 }
 
 // ---------- globos de ayuda ----------

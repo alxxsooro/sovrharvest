@@ -96,6 +96,8 @@ def calcular() -> dict:
         res = {"generado": datetime.now().isoformat(timespec="minutes"),
                "fuente": "NASA POWER (clima diario desde 1981) y SoilGrids (suelo 0-30 cm); motor SovrHarvest",
                "precio_n_eur_kg": PRECIO_N, "puntos": sorted(puntos, key=lambda p: p["nombre"]), "fallos": fallos}
+        if not puntos:
+            raise RuntimeError("Ningún punto ha devuelto datos: " + "; ".join(fallos[:3]))
         os.makedirs(SALIDA, exist_ok=True)
         with open(ARCHIVO, "w", encoding="utf-8") as fh:
             json.dump(res, fh, ensure_ascii=False, indent=1)
