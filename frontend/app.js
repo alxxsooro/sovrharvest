@@ -51,7 +51,7 @@ function leerParcela() { try { return JSON.parse(localStorage.getItem("rotasat.p
 function salir() {
   estado.parcela = null; estado.datos = null;
   try { localStorage.removeItem("rotasat.parcela"); } catch { /* nada */ }
-  $("#resultados").hidden = true; actualizarMenu();
+  $("#resultados").hidden = true; estado.datos = null;
   location.hash = "#/entrar";
 }
 
@@ -164,7 +164,7 @@ function dibujarRecinto(mapa, parcela, color, etiqueta) {
 }
 
 // ---------- pantallas ----------
-const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela" };
+const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela", "#/pac": "pac" };
 const SEGMENTOS = [["provincia", "Prov."], ["municipio", "Mun."], ["agregado", "Agr."], ["zona", "Zona"], ["poligono", "Pol."], ["parcela", "Parc."], ["recinto", "Rec."]];
 const refHTML = (r) => `<div class="ref" aria-label="Referencia SIGPAC ${esc(refTexto(r))}">${SEGMENTOS.map(([k, t]) => `<span class="ref__seg ${k === "agregado" || k === "zona" ? "ref__seg--menor" : ""}"><b>${esc(r[k])}</b><small>${t}</small></span>`).join("")}</div>`;
 
@@ -173,24 +173,20 @@ async function enrutar() {
   if (!estado.parcela && vista !== "entrar") { location.hash = "#/entrar"; return; }
   document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${vista}`));
   document.body.classList.toggle("modo-intro", vista === "entrar");
-  const conSesion = Boolean(estado.parcela) && vista === "parcela";
+  const conSesion = Boolean(estado.parcela) && vista !== "entrar";
   $("#menu").hidden = !conSesion; $("#sesion").hidden = !conSesion;
-  actualizarMenu();
+  document.querySelectorAll("#menu a").forEach((a) => (a.dataset.pagina === vista ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (conSesion) $("#sesion-ref").textContent = `Pol. ${estado.parcela.referencia.poligono} · Parc. ${estado.parcela.referencia.parcela} · ${estado.parcela.lugar}`;
   avisoEjemplo();
   window.scrollTo(0, 0);
   if (vista === "entrar") await mostrarEntrar();
   if (vista === "parcela") await mostrarParcela();
-}
-
-function actualizarMenu() {
-  document.querySelectorAll("#menu [data-con-resultado]").forEach((b) => (b.hidden = !estado.datos));
+  if (vista === "pac") mostrarPac();
 }
 
 function irA(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
-  document.querySelectorAll("#menu button").forEach((b) => b.setAttribute("aria-current", b.dataset.ir === id ? "true" : "false"));
 }
 
 function avisoEjemplo() {
@@ -364,10 +360,10 @@ async function analizar(ev) {
   try {
     const [d] = await Promise.all([cargarAnalisis(estado.parcela, leerRotacion()), esperar(900)]);
     estado.datos = d;
+    estado.ultimaSiembra = leerRotacion().rotacion[2];
     pintar(d);
     avisoEjemplo();
     $("#resultados").hidden = false;
-    actualizarMenu();
     $("#veredicto").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
   } catch (e) {
     err.textContent = `No hemos podido analizar la parcela: ${e.message}. Inténtalo de nuevo en un momento.`;
@@ -442,7 +438,7 @@ function pintarVeredicto(d) {
       <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
         <li>Quitamos las legumbres que no aguantan tu tierra.</li>
         <li>Contamos los años malos de cada una por sequía, calor o heladas. Los últimos 15 años pesan la mitad.</li>
-        <li>Sumamos 3 campañas: cosecha × precio − costes + abono ahorrado + ayuda PAC.</li>
+        <li>Sumamos 3 campañas: cosecha × precio − costes + abono ahorrado. Las ayudas de la PAC las ves en «¿Cumplo la PAC?».</li>
         ${eq ? `<li>${esc(eq)}</li>` : ""}
       </ol></details>
     </div>`;
@@ -697,6 +693,110 @@ function pintarTierra(s) {
     </div>
     <div class="claves-tierra">${claves.map((c) => `<article class="clave"><div class="clave__cabeza">${ico(c.ico)}<h3>${esc(c.titulo)}</h3></div><p class="clave__dato">${esc(c.dato)}</p><p>${esc(c.texto)}</p>${c.extra || ""}</article>`).join("")}</div>
     <p class="nota">Orientativo. Fósforo y potasio: hace falta un análisis de tierra.</p>`;
+}
+
+
+// ---------- PAC: ecorrégimen de rotación y ayuda a las legumbres ----------
+// Cifras oficiales (FEGA / Junta de CyL). Orientativas: se revisan cada campaña.
+const PAC = {
+  rotacion_min: 0.25,      // CyL, campaña 2026/27: el 25 % de la tierra de cultivo cambia de cultivo cada año
+  mejorantes_min: 0.10,    // al menos el 10 % con especies mejorantes...
+  leguminosas_min: 0.05,   // ...y de ellas, leguminosas al menos el 5 %
+  eco_tramo1: 42.81, eco_tramo2: 29.967, eco_umbral_ha: 70, eco_plurianual: 25, // secano peninsular, provisional 2026
+  legumbres_eur_ha: 80.585093,   // lenteja, garbanzo, judía (definitivo 2025)
+  resto_leg_eur_ha: 62.324195,   // guisante, habas, altramuz, yeros, veza (definitivo 2025)
+  fuentes: [
+    ["Rotación al 25 % en Castilla y León (campaña 2026/27)", "https://www.agronewscastillayleon.com/?p=201284"],
+    ["Mejorantes 10 % y leguminosas 5 % (nota del FEGA)", "https://www.agronewscastillayleon.com/el-fega-publica-una-nota-aclaratoria-sobre-los-ecoregimenes-2023-2027"],
+    ["Importes provisionales del ecorrégimen 2026", "https://www.agronewscastillayleon.com/ecorregimenes-pac-2026-importes-hectarea-anticipo-75"],
+    ["Importes definitivos de la ayuda a legumbres 2025", "https://www.agronewscastillayleon.com/fega-importes-definitivos-ayudas-pac-2025-agricolas-ganaderas"]
+  ]
+};
+const LEGUMBRES_PAC = ["lenteja", "garbanzo"];
+const ayudaLeg = (c) => (LEGUMBRES_PAC.includes(c) ? PAC.legumbres_eur_ha : LEGUMINOSAS.includes(c) ? PAC.resto_leg_eur_ha : 0);
+const ecoEurHa = (ha) => (Math.min(ha, PAC.eco_umbral_ha) * PAC.eco_tramo1 + Math.max(0, ha - PAC.eco_umbral_ha) * PAC.eco_tramo2) / ha;
+const pacEstado = { opcion: null, total: null, plurianual: true };
+
+function evaluarPac(cultivos, previo, haParcela, haTotal) {
+  const parte = haParcela / haTotal;
+  return cultivos.map((c, i) => {
+    const antes = i === 0 ? previo : cultivos[i - 1];
+    const rota = c !== antes ? parte : 0;
+    const leg = LEGUMINOSAS.includes(c) ? parte : 0;
+    const ok = { rotacion: rota >= PAC.rotacion_min, mejorantes: leg >= PAC.mejorantes_min, leguminosas: leg >= PAC.leguminosas_min };
+    const cumple = ok.rotacion && ok.mejorantes && ok.leguminosas;
+    const eco = cumple ? ecoEurHa(haTotal) * haTotal + (pacEstado.plurianual ? PAC.eco_plurianual * haTotal : 0) : 0;
+    const asociada = ayudaLeg(c) * haParcela;
+    const faltaLeg = Math.max(0, PAC.mejorantes_min * haTotal - leg * haTotal);
+    return { c, anio: CFG.CAMPANA_INICIAL + i, rota, leg, ok, cumple, eco, asociada, faltaLeg };
+  });
+}
+
+function mostrarPac() {
+  const caja = $("#pac-contenido");
+  const d = estado.datos, p = estado.parcela;
+  if (!d) {
+    caja.innerHTML = `<div class="pac-vacio"><p>Primero dinos qué has sembrado en tu parcela. Con eso comprobamos la PAC de cada rotación.</p><a class="btn btn--oscuro" href="#/mi-parcela">Ir a mi parcela</a></div>`;
+    return;
+  }
+  const ops = [{ id: "__actual", t: "Lo que siembras ahora", cultivos: d.rotacion_actual.cultivos }, ...(d.ranking || []).map((l) => ({ id: l.cultivo, t: `Con ${nombre(l.cultivo).toLowerCase()}`, cultivos: l.rotacion }))];
+  if (!pacEstado.opcion || !ops.some((o) => o.id === pacEstado.opcion)) pacEstado.opcion = d.ranking?.[0]?.cultivo || "__actual";
+  if (!pacEstado.total) pacEstado.total = p.superficie_ha;
+  const previo = estado.ultimaSiembra || d.rotacion_actual.cultivos[2];
+  const total = Math.max(p.superficie_ha, Number(pacEstado.total) || p.superficie_ha);
+  const res = Object.fromEntries(ops.map((o) => [o.id, evaluarPac(o.cultivos, previo, p.superficie_ha, total)]));
+  const r = res[pacEstado.opcion];
+  const suma = (x) => x.reduce((a, y) => a + y.eco + y.asociada, 0);
+  const anios = r.filter((x) => x.cumple).length;
+  const gana = suma(r), ahora = suma(res.__actual);
+  const marca = (b) => `<span class="pac-ok pac-ok--${b ? "si" : "no"}">${ico(b ? "i-ok" : "i-mal")}</span>`;
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  caja.innerHTML = `
+    <div class="selector pac-selector" role="tablist">${ops.map((o) => `<button type="button" role="tab" data-id="${esc(o.id)}" aria-selected="${o.id === pacEstado.opcion}">${esc(o.t)}</button>`).join("")}</div>
+
+    <div class="pac-veredicto pac-veredicto--${anios === 3 ? "si" : anios ? "parte" : "no"}">
+      <div class="pac-veredicto__sello">${ico(anios === 3 ? "i-ok" : anios ? "i-medio" : "i-mal")}</div>
+      <div>
+        <h2>${anios === 3 ? "Cumples los 3 años" : anios ? `Cumples ${anios} de 3 años` : "No cumples el ecorrégimen"}</h2>
+        <p>${anios === 3 ? "Tu explotación tendría legumbre todos los años." : "El ecorrégimen pide legumbre cada año en al menos el 10 % de tu tierra, no solo un año de cada tres."}</p>
+      </div>
+      <div class="pac-veredicto__cifra"><strong>${eur(gana)}</strong><span>en ayudas en 3 campañas${pacEstado.opcion !== "__actual" ? `<br>${gana - ahora >= 0 ? "+" : "−"}${eur(Math.abs(gana - ahora))} frente a lo de ahora` : ""}</span></div>
+    </div>
+
+    <div class="pac-ajustes">
+      <label>Tierra de cultivo de toda tu explotación
+        <span class="pac-campo"><input type="number" id="pac-total" min="${p.superficie_ha}" step="0.1" value="${esc(String(total))}" inputmode="decimal"> ha</span>
+        <small>Esta parcela: ${num(p.superficie_ha)} ha. Si tienes más tierras, ponlas aquí.</small>
+      </label>
+      <label class="pac-check"><input type="checkbox" id="pac-plurianual" ${pacEstado.plurianual ? "checked" : ""}> Me comprometo a repetirlo al año siguiente <small>+${PAC.eco_plurianual} €/ha</small></label>
+    </div>
+
+    <div class="pac-tabla-marco"><table class="pac-tabla">
+      <thead><tr><th>Campaña</th><th>Cambia de cultivo<small>mín. ${pct(PAC.rotacion_min)}</small></th><th>Especies mejorantes<small>mín. ${pct(PAC.mejorantes_min)}</small></th><th>Leguminosas<small>mín. ${pct(PAC.leguminosas_min)}</small></th><th>Ayudas</th></tr></thead>
+      <tbody>${r.map((x) => `<tr class="${x.cumple ? "pac-fila--si" : ""}">
+        <th><strong>${esc(nombre(x.c))}</strong><span>${x.anio}-${String(x.anio + 1).slice(2)}</span></th>
+        <td data-l="Cambia de cultivo">${marca(x.ok.rotacion)}<b>${pct(x.rota)}</b></td>
+        <td data-l="Mejorantes">${marca(x.ok.mejorantes)}<b>${pct(x.leg)}</b></td>
+        <td data-l="Leguminosas">${marca(x.ok.leguminosas)}<b>${pct(x.leg)}</b></td>
+        <td class="pac-euros" data-l="Ayudas"><strong>${eur(x.eco + x.asociada)}</strong>${x.eco ? `<span>Ecorrégimen ${eur(x.eco)}</span>` : `<span class="pac-falta">Te faltan ${num(x.faltaLeg)} ha de legumbre</span>`}${x.asociada ? `<span>Ayuda legumbre ${eur(x.asociada)}</span>` : ""}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+
+    ${anios < 3 ? `<div class="pac-consejo">${ico("i-brote")}<p><strong>Para cobrar todos los años:</strong> escalona. Pon legumbre cada año en una parte distinta de tu tierra, al menos ${num(PAC.mejorantes_min * total)} ha. Así cada parcela tiene su año de legumbre y la explotación cumple siempre.</p></div>` : ""}
+
+    <div class="pac-reglas">
+      <div><strong>${pct(PAC.rotacion_min)}</strong><span>de tu tierra cambia de cultivo cada año</span></div>
+      <div><strong>${pct(PAC.mejorantes_min)}</strong><span>con especies mejorantes</span></div>
+      <div><strong>${pct(PAC.leguminosas_min)}</strong><span>de ese total, leguminosas</span></div>
+      <div><strong>${num(PAC.eco_tramo1, 2)} €</strong><span>por ha de ecorrégimen en secano (primeras ${PAC.eco_umbral_ha} ha)</span></div>
+      <div><strong>${num(PAC.legumbres_eur_ha, 0)} €</strong><span>por ha de lenteja o garbanzo</span></div>
+      <div><strong>${num(PAC.resto_leg_eur_ha, 0)} €</strong><span>por ha de guisante, habas, yeros…</span></div>
+    </div>
+    <p class="nota">Orientativo. Calculamos como si el resto de tu tierra no cambiara de cultivo ni tuviera legumbre. El ecorrégimen se cobra por toda la tierra de cultivo; la ayuda asociada, solo por las hectáreas de legumbre. Las cifras cambian cada campaña: confírmalo con tu técnico al hacer la solicitud única. No incluye la práctica de siembra directa.</p>
+    <p class="nota">Fuentes: ${PAC.fuentes.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}</p>`;
+  caja.querySelectorAll(".pac-selector button").forEach((b) => b.addEventListener("click", () => { pacEstado.opcion = b.dataset.id; mostrarPac(); }));
+  $("#pac-total").addEventListener("change", (e) => { pacEstado.total = Number(String(e.target.value).replace(",", ".")); mostrarPac(); });
+  $("#pac-plurianual").addEventListener("change", (e) => { pacEstado.plurianual = e.target.checked; mostrarPac(); });
 }
 
 // ---------- globos de ayuda ----------

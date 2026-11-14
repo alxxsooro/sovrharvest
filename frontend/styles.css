@@ -519,3 +519,71 @@ body.modo-intro .pie { display: none; }
   .leyenda-plan__sep { display: none; }
 }
 @media (max-width: 860px) { .leyenda-plan { position: sticky; left: 0; max-width: calc(100vw - 32px); gap: 10px 14px; } }
+
+/* ===== Página PAC ===== */
+.vista-pac { padding-top: clamp(24px, 4vw, 48px); }
+.pac-cabeza h1 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 6px; }
+.pac-cabeza { margin-bottom: 22px; }
+.pac-vacio { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); padding: 28px; display: grid; gap: 14px; justify-items: start; }
+.pac-selector { margin-bottom: 18px; }
+.pac-veredicto { display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center; border-radius: var(--r-grande); padding: clamp(20px, 3vw, 32px); background: var(--cebada); color: #f3f1e6; }
+.pac-veredicto h2 { color: #fff; font-size: clamp(1.6rem, 3vw, 2.3rem); margin: 0 0 4px; }
+.pac-veredicto p { margin: 0; opacity: .88; max-width: 52ch; }
+.pac-veredicto__sello { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #8cc276; color: var(--cebada); }
+.pac-veredicto__sello .ico { width: 34px; height: 34px; }
+.pac-veredicto--parte .pac-veredicto__sello { background: var(--trigo); }
+.pac-veredicto--no { background: #5a2a22; }
+.pac-veredicto--no .pac-veredicto__sello { background: var(--amapola); color: #fff; }
+.pac-veredicto__cifra { text-align: right; }
+.pac-veredicto__cifra strong { display: block; font-family: var(--slab); font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1; color: var(--trigo); }
+.pac-veredicto__cifra span { font-size: .9rem; opacity: .85; }
+.pac-ajustes { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: end; margin: 22px 0 14px; }
+.pac-ajustes label { display: grid; gap: 4px; font-weight: 700; }
+.pac-ajustes small { font-weight: 400; color: var(--tinta-2); font-size: .85rem; }
+.pac-campo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.pac-campo input { width: 120px; padding: 10px 12px; border: 2px solid var(--linea); border-radius: 10px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.pac-campo input:focus { border-color: var(--cebada); outline: none; }
+.pac-check { display: flex !important; align-items: center; gap: 10px; cursor: pointer; padding-bottom: 10px; }
+.pac-check input { width: 22px; height: 22px; accent-color: var(--cebada); }
+.pac-tabla-marco { overflow-x: auto; }
+.pac-tabla { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0 8px; }
+.pac-tabla thead th { text-align: left; font-size: .9rem; color: var(--tinta-2); padding: 0 14px; font-weight: 700; }
+.pac-tabla thead th small { display: block; font-weight: 400; }
+.pac-tabla tbody th, .pac-tabla td { background: var(--papel); padding: 14px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); text-align: left; vertical-align: middle; }
+.pac-tabla tbody th { border-left: 1px solid var(--linea); border-radius: 14px 0 0 14px; }
+.pac-tabla tbody td:last-child { border-right: 1px solid var(--linea); border-radius: 0 14px 14px 0; }
+.pac-tabla tbody th strong { display: block; font-family: var(--slab); font-size: 1.2rem; }
+.pac-tabla tbody th span { font-size: .85rem; color: var(--tinta-2); }
+.pac-fila--si th, .pac-fila--si td { background: var(--veza-claro); }
+.pac-tabla td b { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.pac-ok { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; vertical-align: middle; }
+.pac-ok .ico { width: 18px; height: 18px; }
+.pac-ok--si { background: var(--veza); } .pac-ok--no { background: var(--amapola); }
+.pac-euros strong { display: block; font-family: var(--slab); font-size: 1.3rem; }
+.pac-euros span { display: block; font-size: .82rem; color: var(--tinta-2); }
+.pac-euros .pac-falta { color: var(--amapola); font-weight: 700; }
+.pac-consejo { display: flex; gap: 14px; align-items: flex-start; background: var(--trigo-claro); border-radius: var(--r-medio); padding: 16px 18px; margin: 10px 0 22px; }
+.pac-consejo .ico { width: 28px; height: 28px; color: var(--tierra); flex: none; }
+.pac-consejo p { margin: 0; }
+.pac-reglas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.pac-reglas div { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-medio); padding: 12px 14px; display: grid; gap: 2px; }
+.pac-reglas strong { font-family: var(--slab); font-size: 1.5rem; }
+.pac-reglas span { font-size: .85rem; color: var(--tinta-2); line-height: 1.3; }
+.menu a[aria-current="page"] { background: #f3f1e6; color: var(--cebada); opacity: 1; }
+@media (max-width: 860px) {
+  .pac-veredicto { grid-template-columns: auto 1fr; }
+  .pac-veredicto__cifra { grid-column: 1 / -1; text-align: left; }
+  .menu { overflow: visible; }
+}
+.vista-pac .nota a { color: var(--cebada); }
+@media (max-width: 640px) {
+  .pac-tabla { min-width: 0; border-spacing: 0; }
+  .pac-tabla thead { display: none; }
+  .pac-tabla tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--papel); border: 1px solid var(--linea); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .pac-tabla tr.pac-fila--si { background: var(--veza-claro); }
+  .pac-tabla tbody th, .pac-tabla td { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 10px 12px; }
+  .pac-tabla tbody th { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 0; }
+  .pac-tabla td::before { content: attr(data-l); display: block; font-size: .72rem; color: var(--tinta-2); margin-bottom: 4px; }
+  .pac-tabla td b { margin-left: 4px; font-size: .95rem; }
+  .pac-tabla td.pac-euros { grid-column: 1 / -1; border-top: 1px dashed var(--linea) !important; }
+}
