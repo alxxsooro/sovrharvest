@@ -6,7 +6,11 @@
 
 ## Entrada común
 
-Por cada recinto: referencia SIGPAC, polígono (GeoJSON), centroide (lat, lon). Todas las demás fuentes se consultan con el centroide, salvo MODIS si se quiere medias sobre el polígono.
+La entrada del script es un número de referencia SIGPAC, no un archivo: `provincia-municipio-agregado-zona-poligono-parcela-recinto` (ejemplo: `47-136-0-0-2-12-2`). Se admiten `-`, `/`, `:` o espacios como separador.
+
+A partir de la referencia, el script consulta SIGPAC (`.../query/recinfo/{prov}/{mun}/{agg}/{zona}/{pol}/{parc}/{rec}.json`, verificado) y obtiene el polígono (GeoJSON, convertido desde WKT) y el centroide (lat, lon). Todas las demás fuentes se consultan con el centroide, salvo MODIS si se quiere medias sobre el polígono.
+
+Script: `datos/recogida.py`. Uso: `python recogida.py 47-136-0-0-2-12-2 [--desde 2015] [--hasta 2025] [--fuentes power,imerg,modis,soilgrids] [--salida salida]`. Requiere `requests`. Para IMERG hay que definir la variable de entorno `EARTHDATA_TOKEN`. Guarda en `salida/{referencia}/` un `{fuente}_bruto.json` por fuente y un `resultado.json` con las series, los indicadores, los valores descartados y los errores de cada fuente.
 
 ## Fuentes decididas
 
@@ -34,6 +38,7 @@ Por cada recinto: referencia SIGPAC, polígono (GeoJSON), centroide (lat, lon). 
 - **Evapotranspiración, dos vías:**
   - `EVPTRNS` viene en energía, no en mm. Para pasar a mm/día, dividir entre 2,45 (calor latente de vaporización).
   - `PET` no existe en POWER (la API da error). Para la evapotranspiración de referencia (ET0), calcularla con Penman-Monteith FAO-56 a partir de `T2M_MAX`, `T2M_MIN`, `RH2M`, `ALLSKY_SFC_SW_DWN`, `WS2M` y `PS`.
+- **Aviso:** `ALLSKY_SFC_SW_DWN` (radiación) empieza en 1984 en el punto de prueba (-4,9, 41,6): los tres primeros años vienen como -999 y se descartan. El resto de variables empiezan en 1981.
 - **Lluvia:** `PRECTOTCORR` de POWER sirve como serie larga desde 1981 (~50 km). IMERG da más resolución (~10 km) desde 1998.
 - **Ventana:** 1981 hasta el año actual. Sin clave de acceso.
 - **Trampa:** el valor -999 significa dato ausente.
