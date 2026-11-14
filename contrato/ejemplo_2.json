@@ -1,0 +1,627 @@
+{
+  "origen": "ejemplo",
+  "aviso_origen": "DATOS DE EJEMPLO inventados para desarrollar la interfaz. No son datos reales de NASA ni de SoilGrids.",
+  "parcela": {
+    "lat": 41.05,
+    "lon": -5.62,
+    "nombre": "Parcela de ejemplo (La Armuña)",
+    "rotacion_actual": [
+      "trigo",
+      "cebada",
+      "trigo"
+    ],
+    "riego": "secano",
+    "restricciones": {
+      "comprador_legumbre": true,
+      "ganado_cerca": false,
+      "maquinaria_leguminosa": true
+    },
+    "prioridad": "ganar",
+    "lugar": "La Armuña, Salamanca"
+  },
+  "suelo": {
+    "fuente": "SoilGrids 250 m (0-30 cm)",
+    "ph": 6.3,
+    "arcilla_pct": 14,
+    "arena_pct": 62,
+    "limo_pct": 24,
+    "carbono_organico_g_kg": 7.2,
+    "nitrogeno_g_kg": 0.8,
+    "calizo": false,
+    "textura": "franco-arenosa"
+  },
+  "clima": {
+    "fuente": "NASA POWER (diario, ~50 km)",
+    "anios": [
+      1985,
+      1986,
+      1987,
+      1988,
+      1989,
+      1990,
+      1991,
+      1992,
+      1993,
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999,
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024
+    ],
+    "lluvia_otono_mm": [
+      150.5,
+      174.5,
+      137.4,
+      62.3,
+      128.2,
+      103.6,
+      100.4,
+      112.1,
+      139.8,
+      49.4,
+      127.5,
+      187.6,
+      105.5,
+      181.6,
+      153.1,
+      85.2,
+      147.4,
+      67.3,
+      104.7,
+      77.6,
+      156.0,
+      171.7,
+      112.2,
+      186.2,
+      155.3,
+      136.1,
+      130.0,
+      112.9,
+      145.4,
+      145.9,
+      109.1,
+      121.0,
+      83.3,
+      61.9,
+      30,
+      137.0,
+      135.7,
+      239.8,
+      158.2,
+      154.6
+    ],
+    "lluvia_primavera_mm": [
+      155.1,
+      156.2,
+      185.9,
+      190.2,
+      179.4,
+      182.8,
+      130.7,
+      173.5,
+      119.3,
+      224.8,
+      183.0,
+      204.6,
+      186.9,
+      128.1,
+      226.7,
+      115.8,
+      164.3,
+      178.5,
+      50.4,
+      200.3,
+      164.3,
+      126.0,
+      219.7,
+      129.8,
+      104.2,
+      150.1,
+      170.7,
+      157.2,
+      122.9,
+      151.1,
+      152.1,
+      131.8,
+      186.7,
+      210.0,
+      188.8,
+      57.6,
+      172.0,
+      116.0,
+      136.5,
+      52.8
+    ],
+    "dias_calor_mayo_30": [
+      0,
+      1,
+      0,
+      0,
+      1,
+      3,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      3,
+      4,
+      3,
+      3,
+      4,
+      2,
+      2,
+      0,
+      0,
+      4,
+      3,
+      3,
+      2,
+      5,
+      3,
+      6,
+      2,
+      2,
+      2,
+      4,
+      4,
+      3,
+      1,
+      3,
+      2
+    ],
+    "heladas_invierno_menos8": [
+      5,
+      9,
+      8,
+      3,
+      4,
+      7,
+      5,
+      4,
+      1,
+      5,
+      8,
+      6,
+      2,
+      1,
+      0,
+      9,
+      7,
+      8,
+      0,
+      7,
+      8,
+      2,
+      4,
+      9,
+      7,
+      4,
+      6,
+      5,
+      0,
+      3,
+      6,
+      0,
+      7,
+      3,
+      0,
+      4,
+      9,
+      7,
+      6,
+      1
+    ],
+    "heladas_tardias": [
+      2,
+      3,
+      4,
+      2,
+      3,
+      5,
+      4,
+      5,
+      3,
+      2,
+      4,
+      1,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      1,
+      4,
+      2,
+      1,
+      3,
+      3,
+      5,
+      4,
+      1,
+      3,
+      1,
+      1,
+      3,
+      3,
+      3,
+      2,
+      4,
+      2,
+      0,
+      0
+    ],
+    "umbral_primavera_seca_mm": 120,
+    "resumen": {
+      "lluvia_primavera_media_40": 155.9,
+      "lluvia_primavera_media_15": 143.8,
+      "dias_calor_mayo_media_40": 1.9,
+      "dias_calor_mayo_media_15": 3.0
+    },
+    "umbral_primavera_humeda_mm": 180
+  },
+  "economia": {
+    "precio_n": {
+      "valor_eur_kg_n": 1.14,
+      "producto": "Urea 46 %",
+      "precio_producto_eur_t": 525,
+      "tipo": "Precio de importación en España (frontera), 2026",
+      "fuente": "Plataforma Tierra (Cajamar), mercado de fertilizantes, octubre 2026",
+      "url": "https://www.plataformatierra.es/mercados/mercado-fertilizantes-octubre-2026-ola-restricciones-precios",
+      "fecha": "2026-10-28"
+    },
+    "nota": "Valor de una leguminosa = valor_base_eur_ha_3c + credito_n_kg_ha x precio_n.valor_eur_kg_n"
+  },
+  "rotacion_actual": {
+    "cultivos": [
+      "trigo",
+      "cebada",
+      "trigo"
+    ],
+    "valor_eur_ha_3c": 150,
+    "anios_buenos_40": 29,
+    "anios_buenos_15": 10
+  },
+  "ranking": [
+    {
+      "cultivo": "guisante",
+      "nombre": "Guisante",
+      "puesto": 1,
+      "rotacion": [
+        "guisante",
+        "trigo",
+        "cebada"
+      ],
+      "valor_base_eur_ha_3c": 135,
+      "credito_n_kg_ha": 40,
+      "anios_buenos_40": 31,
+      "anios_buenos_15": 11,
+      "riesgo_principal": "Calor en floración (mayo)",
+      "motivos": [
+        "Primaveras algo más lluviosas: el guisante cuaja mejor",
+        "Suelo neutro-ácido (pH 6,3): sin riesgo de clorosis",
+        "Deja 30-50 kg N/ha para el cereal siguiente"
+      ],
+      "datos_que_faltan": [
+        "Rendimiento real de guisante en la zona"
+      ],
+      "revisar_con_tecnico": "Variedad precoz para escapar del calor de mayo",
+      "factores": {
+        "sequia": {
+          "nivel": "bien",
+          "texto": "Primaveras con lluvia suficiente"
+        },
+        "calor": {
+          "nivel": "regular",
+          "texto": "Algún mayo caluroso"
+        },
+        "heladas": {
+          "nivel": "regular",
+          "texto": "Sembrado en otoño, puede helarse"
+        },
+        "suelo": {
+          "nivel": "bien",
+          "texto": "pH 6,3: le va bien"
+        },
+        "dinero": {
+          "nivel": "bien",
+          "texto": "La que más deja en esta parcela"
+        }
+      }
+    },
+    {
+      "cultivo": "lenteja",
+      "nombre": "Lenteja",
+      "puesto": 2,
+      "rotacion": [
+        "lenteja",
+        "trigo",
+        "cebada"
+      ],
+      "valor_base_eur_ha_3c": 110,
+      "credito_n_kg_ha": 35,
+      "anios_buenos_40": 30,
+      "anios_buenos_15": 11,
+      "riesgo_principal": "Heladas en floración si se siembra en otoño",
+      "motivos": [
+        "Primavera seca (< 120 mm) en 5 de los últimos 15 años: la lenteja tolera la sequía",
+        "Suelo con pH 8,1: dentro de su rango (5,5-9)",
+        "Suelo bien drenado: no hay riesgo de encharcamiento"
+      ],
+      "datos_que_faltan": [
+        "Rendimiento real de lenteja en la zona",
+        "Precio de compra de tu cooperativa"
+      ],
+      "revisar_con_tecnico": "Variedad y fecha de siembra (final de invierno en Tierra de Campos)",
+      "factores": {
+        "sequia": {
+          "nivel": "bien",
+          "texto": "Aguanta las primaveras secas"
+        },
+        "calor": {
+          "nivel": "regular",
+          "texto": "Florece en mayo; algo de riesgo si hace mucho calor"
+        },
+        "heladas": {
+          "nivel": "bien",
+          "texto": "Sembrada a final de invierno, esquiva las heladas fuertes"
+        },
+        "suelo": {
+          "nivel": "bien",
+          "texto": "pH 8,1 dentro de su rango; suelo bien drenado"
+        },
+        "dinero": {
+          "nivel": "regular",
+          "texto": "Rinde menos en suelo arenoso"
+        }
+      }
+    },
+    {
+      "cultivo": "garbanzo",
+      "nombre": "Garbanzo",
+      "puesto": 3,
+      "rotacion": [
+        "garbanzo",
+        "trigo",
+        "cebada"
+      ],
+      "valor_base_eur_ha_3c": 95,
+      "credito_n_kg_ha": 30,
+      "anios_buenos_40": 30,
+      "anios_buenos_15": 12,
+      "riesgo_principal": "Rabia si la primavera es húmeda",
+      "motivos": [
+        "Muy tolerante a la sequía: 12 de 15 años buenos",
+        "Suelo calizo: el garbanzo prefiere poca cal",
+        "Menor valor económico que lenteja y guisante"
+      ],
+      "datos_que_faltan": [
+        "Mercado del garbanzo en tu zona"
+      ],
+      "revisar_con_tecnico": "Contenido de cal del suelo (análisis)",
+      "factores": {
+        "sequia": {
+          "nivel": "bien",
+          "texto": "Muy resistente a la sequía"
+        },
+        "calor": {
+          "nivel": "bien",
+          "texto": "Le va bien el calor de primavera"
+        },
+        "heladas": {
+          "nivel": "bien",
+          "texto": "Se siembra en primavera, sin heladas"
+        },
+        "suelo": {
+          "nivel": "bien",
+          "texto": "Suelo suelto y con poca cal"
+        },
+        "dinero": {
+          "nivel": "mal",
+          "texto": "Se vende más barato en tu zona"
+        }
+      }
+    }
+  ],
+  "descartadas": [
+    {
+      "cultivo": "veza_avena",
+      "nombre": "Veza-avena (forraje)",
+      "motivo": "Sin ganadero ni comprador de forraje cerca",
+      "factor": "dinero"
+    }
+  ],
+  "calendario": {
+    "nota": "Meses orientativos para secano de Castilla y León (1 = enero)",
+    "trigo": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5,
+        6
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "cebada": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        4,
+        5
+      ],
+      "cosecha": [
+        6
+      ]
+    },
+    "guisante": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "lenteja": {
+      "siembra": [
+        1,
+        2,
+        3
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "garbanzo": {
+      "siembra": [
+        3
+      ],
+      "floracion": [
+        5,
+        6
+      ],
+      "cosecha": [
+        8
+      ]
+    },
+    "yeros": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        4,
+        5
+      ],
+      "cosecha": [
+        6,
+        7
+      ]
+    },
+    "trigo_duro": {
+      "siembra": [
+        11,
+        12
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "avena": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "centeno": {
+      "siembra": [
+        10
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "triticale": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "girasol": {
+      "siembra": [
+        4,
+        5
+      ],
+      "floracion": [
+        7
+      ],
+      "cosecha": [
+        9
+      ]
+    },
+    "barbecho": {
+      "siembra": [],
+      "floracion": [],
+      "cosecha": []
+    },
+    "veza_avena": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        4
+      ],
+      "cosecha": [
+        5
+      ]
+    }
+  },
+  "avisos": [
+    "Herramienta de apoyo a la decisión: no sustituye al agricultor ni al técnico.",
+    "El clima es de la comarca (~50 km); el suelo y la vegetación son de la parcela (250 m / 30 m)."
+  ]
+}
