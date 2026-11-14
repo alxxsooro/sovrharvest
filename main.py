@@ -146,6 +146,26 @@ def sigpac(
     }
 
 
+@app.get("/sigpac/punto")
+def sigpac_punto(lat: float = Query(...), lon: float = Query(...)):
+    """Recinto SIGPAC que hay en un punto (para buscar por dirección). Devuelve lo mismo que /sigpac."""
+    if _servidor is None:
+        return _sin_recogida()
+    try:
+        import recogida as _rc  # type: ignore[import-not-found]
+        r = _rc.http_get(
+            f"https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfobypoint/4258/{lon}/{lat}.json",
+            timeout=30, reintentos=2, headers={"Accept-Encoding": "gzip"})
+        d = r.json()
+        d = d[0] if isinstance(d, list) and d else d
+        claves = ("provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto")
+        ref = {k: int(d[k]) for k in claves}
+    except Exception:  # noqa: BLE001
+        return JSONResponse(status_code=404, content={
+            "error": "No hay ningún recinto SIGPAC en ese punto (o el SIGPAC no responde)."})
+    return sigpac(**ref)
+
+
 # ---------------------------------------------------------------------------
 # /analyze
 # ---------------------------------------------------------------------------

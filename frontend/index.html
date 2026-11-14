@@ -35,10 +35,6 @@
       <svg class="marca__logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 34V16m0 0c0-5 3.5-8 9-8 0 5-3.5 8-9 8zm0 6c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor"/></svg>
       <span id="nombre-app">SovrHarvest</span>
     </a>
-    <nav class="menu" id="menu" aria-label="Páginas" hidden>
-      <a href="#/mi-parcela" data-pagina="parcela">Mi parcela</a>
-      <a href="#/pac" data-pagina="pac">¿Cumplo la PAC?</a>
-    </nav>
     <div class="sesion" id="sesion" hidden>
       <span class="sesion__parcela" id="sesion-ref"></span>
       <button type="button" class="btn-texto btn-texto--claro" id="btn-salir">Cambiar de parcela</button>
@@ -65,8 +61,24 @@
         </div>
         <div class="acceso" id="acceso">
           <h2 id="t-entrar">Entra con tu parcela</h2>
-          <p class="entradilla">Escribe la referencia SIGPAC. La tienes en tu declaración de la PAC.</p>
-          <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
+          <div class="pestanas" role="tablist" aria-label="Cómo buscar tu parcela">
+            <button type="button" role="tab" id="tab-sigpac" aria-selected="true" aria-controls="modo-sigpac">Referencia SIGPAC</button>
+            <button type="button" role="tab" id="tab-calle" aria-selected="false" aria-controls="modo-calle">Dirección</button>
+          </div>
+          <div id="modo-sigpac" role="tabpanel" aria-labelledby="tab-sigpac">
+            <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
+          </div>
+          <div id="modo-calle" role="tabpanel" aria-labelledby="tab-calle" hidden>
+            <form id="form-calle" class="buscar-calle" novalidate>
+              <label for="calle">Calle, camino o paraje, y pueblo</label>
+              <div class="buscar-calle__fila">
+                <input id="calle" name="calle" autocomplete="off" placeholder="Camino de Villanueva, Medina de Rioseco" required>
+                <button type="submit" class="btn btn--principal">Buscar</button>
+              </div>
+            </form>
+            <ul class="lista-calles" id="lista-calles"></ul>
+          </div>
+          <div class="no-apta" id="no-apta" role="alert" hidden></div>
           <p class="error" id="error-entrar" role="alert" hidden></p>
           <div class="acceso__pie">
             <button type="button" class="btn-texto" id="btn-ejemplo">Probar con una parcela de ejemplo (inventada)</button>
@@ -126,7 +138,7 @@
         <section class="bloque" aria-labelledby="t-primaveras">
           <div class="bloque__cabeza">
             <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
-            <p class="entradilla">Cada casilla es un año en tu zona, medido por satélites de NASA.</p>
+            <p class="entradilla">Cada barra es un año en tu comarca, medido por satélites de NASA.</p>
           </div>
           <div id="primaveras"></div>
         </section>
@@ -147,8 +159,7 @@
         </section>
 
         <section class="acciones">
-          <a class="btn btn--oscuro" href="#/pac">¿Cumplo la PAC con esta rotación?</a>
-          <button class="btn btn--claro" id="boton-imprimir">Imprimir para mi técnico</button>
+          <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
           <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
         </section>
         <ul class="avisos" id="avisos"></ul>
@@ -156,14 +167,6 @@
     </section>
 
 
-    <!-- PAC: ¿cumple la nueva rotación? -->
-    <section class="vista vista-pac" id="vista-pac" hidden aria-labelledby="t-pac">
-      <div class="pac-cabeza">
-        <h1 id="t-pac">¿Cumple la PAC tu nueva rotación?</h1>
-        <p class="entradilla">Comprobamos el ecorrégimen de rotación con especies mejorantes y la ayuda a las legumbres, campaña a campaña.</p>
-      </div>
-      <div id="pac-contenido"></div>
-    </section>
   </main>
 
   <footer class="pie">

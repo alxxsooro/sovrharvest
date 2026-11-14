@@ -169,7 +169,7 @@ function dibujarRecinto(mapa, parcela, color, etiqueta) {
 }
 
 // ---------- pantallas ----------
-const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela", "#/pac": "pac" };
+const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela" };
 const SEGMENTOS = [["provincia", "Prov."], ["municipio", "Mun."], ["agregado", "Agr."], ["zona", "Zona"], ["poligono", "Pol."], ["parcela", "Parc."], ["recinto", "Rec."]];
 const refHTML = (r) => `<div class="ref" aria-label="Referencia SIGPAC ${esc(refTexto(r))}">${SEGMENTOS.map(([k, t]) => `<span class="ref__seg ${k === "agregado" || k === "zona" ? "ref__seg--menor" : ""}"><b>${esc(r[k])}</b><small>${t}</small></span>`).join("")}</div>`;
 
@@ -179,14 +179,12 @@ async function enrutar() {
   document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${vista}`));
   document.body.classList.toggle("modo-intro", vista === "entrar");
   const conSesion = Boolean(estado.parcela) && vista !== "entrar";
-  $("#menu").hidden = !conSesion; $("#sesion").hidden = !conSesion;
-  document.querySelectorAll("#menu a").forEach((a) => (a.dataset.pagina === vista ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $("#sesion").hidden = !conSesion;
   if (conSesion) $("#sesion-ref").textContent = `Pol. ${estado.parcela.referencia.poligono} · Parc. ${estado.parcela.referencia.parcela} · ${estado.parcela.lugar}`;
   avisoEjemplo();
   window.scrollTo(0, 0);
   if (vista === "entrar") await mostrarEntrar();
   if (vista === "parcela") await mostrarParcela();
-  if (vista === "pac") mostrarPac();
 }
 
 function irA(id) {
@@ -279,20 +277,100 @@ function irAlAcceso() {
   setTimeout(() => $("#e-provincia").focus({ preventScroll: true }), SIN_MOVIMIENTO ? 0 : 900);
 }
 
+// Usos SIGPAC que se pueden cultivar
+const USOS_CULTIVO = ["TA"];
+const USOS = { TA: "tierra arable", TH: "huerta", PS: "pastizal", PR: "pasto arbustivo", PA: "pasto con arbolado", FO: "forestal", VI: "viñedo", OV: "olivar", FY: "frutales", FS: "frutos secos", IM: "improductivo", ZU: "zona urbana", CA: "viales", AG: "agua", ED: "edificaciones", IV: "invernaderos" };
+
+function limpiarAvisosEntrada() { $("#error-entrar").hidden = true; $("#no-apta").hidden = true; }
+
+function mostrarNoApta(p) {
+  const uso = p.uso_sigpac ? (USOS[p.uso_sigpac] || p.uso_texto || p.uso_sigpac) : "un uso que no es de cultivo";
+  const caja = $("#no-apta");
+  caja.innerHTML = `<div class="no-apta__icono">${ico("i-mal")}</div>
+    <div><strong>Esta parcela no es tierra de cultivo</strong>
+    <p>Según el SIGPAC es <b>${esc(uso)}</b>${p.uso_sigpac ? ` (${esc(p.uso_sigpac)})` : ""}. Solo podemos recomendar rotaciones en tierra arable.</p>
+    <span class="no-apta__ref">${esc(refTexto(p.referencia))}</span></div>`;
+  caja.hidden = false;
+}
+
+// Nombre del sitio a partir de las coordenadas (OpenStreetMap)
+async function direccionDe(centro) {
+  if (!CFG.GEOCODER || !centro) return null;
+  try {
+    const q = new URLSearchParams({ format: "jsonv2", lat: centro.lat, lon: centro.lon, zoom: 16, "accept-language": "es" });
+    const r = await fetch(`${CFG.GEOCODER}/reverse?${q}`);
+    const j = await r.json(), a = j.address || {};
+    const pueblo = a.village || a.town || a.city || a.municipality || a.hamlet;
+    return [a.road, pueblo, a.province || a.state_district].filter(Boolean).join(", ") || null;
+  } catch { return null; }
+}
+
+async function abrirParcela(p) {
+  if (p.descartado || (p.uso_sigpac && !USOS_CULTIVO.includes(p.uso_sigpac))) { mostrarNoApta(p); return; }
+  if (p.origen !== "ejemplo") p.lugar = (await direccionDe(p.centro)) || p.lugar;
+  guardarParcela(p);
+  estado.datos = null; $("#resultados").hidden = true;
+  location.hash = "#/mi-parcela";
+}
+
 async function entrar(ev) {
   ev.preventDefault();
-  const err = $("#error-entrar"); err.hidden = true;
+  limpiarAvisosEntrada();
   const boton = ev.target.querySelector("button[type=submit]");
   try {
     const ref = leerFormSigpac(ev.target);
     boton.disabled = true; boton.textContent = "Buscando tu parcela…";
-    const p = await buscarSigpac(ref);
-    guardarParcela(p);
-    estado.datos = null; $("#resultados").hidden = true;
-    location.hash = "#/mi-parcela";
+    await abrirParcela(await buscarSigpac(ref));
   } catch (e) {
-    err.textContent = e.message; err.hidden = false;
+    $("#error-entrar").textContent = e.message; $("#error-entrar").hidden = false;
   } finally { boton.disabled = false; boton.textContent = "Entrar"; }
+}
+
+// ---------- buscar por dirección ----------
+function cambiarModo(modo) {
+  const calle = modo === "calle";
+  $("#tab-sigpac").setAttribute("aria-selected", !calle); $("#tab-calle").setAttribute("aria-selected", calle);
+  $("#modo-sigpac").hidden = calle; $("#modo-calle").hidden = !calle;
+  limpiarAvisosEntrada();
+  if (calle) $("#calle").focus();
+}
+
+async function buscarCalle(ev) {
+  ev.preventDefault();
+  limpiarAvisosEntrada();
+  const texto = $("#calle").value.trim(), lista = $("#lista-calles");
+  if (texto.length < 3) { $("#error-entrar").textContent = "Escribe la calle o el camino y el pueblo."; $("#error-entrar").hidden = false; return; }
+  lista.innerHTML = `<li class="lista-calles__cargando">Buscando…</li>`;
+  try {
+    const q = new URLSearchParams({ format: "jsonv2", q: texto, countrycodes: "es", viewbox: "-7.1,43.25,-1.75,40.05", bounded: 1, limit: 5, addressdetails: 1, "accept-language": "es" });
+    const res = await (await fetch(`${CFG.GEOCODER}/search?${q}`)).json();
+    if (!res.length) { lista.innerHTML = ""; throw new Error("No encontramos esa dirección en Castilla y León. Prueba con el nombre del camino o del paraje y el pueblo."); }
+    lista.innerHTML = res.map((r, i) => {
+      const a = r.address || {}, principal = r.name || a.road || r.display_name.split(",")[0];
+      const resto = [a.village || a.town || a.city || a.municipality, a.province].filter(Boolean).join(", ");
+      return `<li><button type="button" data-i="${i}">${ico("i-pin")}<span><b>${esc(principal)}</b><small>${esc(resto)}</small></span></button></li>`;
+    }).join("");
+    lista.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => elegirCalle(res[b.dataset.i], b)));
+  } catch (e) {
+    $("#error-entrar").textContent = e.message || "No se pudo buscar la dirección."; $("#error-entrar").hidden = false;
+  }
+}
+
+async function elegirCalle(r, boton) {
+  limpiarAvisosEntrada();
+  if (!CFG.API_URL) { $("#error-entrar").textContent = "Para buscar por dirección hace falta conectar la API. Con datos de ejemplo usa la referencia SIGPAC."; $("#error-entrar").hidden = false; return; }
+  boton.classList.add("cargando"); boton.disabled = true;
+  try {
+    const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/punto?${new URLSearchParams({ lat: r.lat, lon: r.lon })}`);
+    if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).error || "No hay ninguna parcela SIGPAC en ese punto.");
+    const p = await resp.json();
+    // La misma finca con su referencia SIGPAC: se rellena el formulario
+    const f = $("#form-entrar");
+    Object.entries(p.referencia).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+    await abrirParcela(p);
+  } catch (e) {
+    $("#error-entrar").textContent = e.message; $("#error-entrar").hidden = false;
+  } finally { boton.classList.remove("cargando"); boton.disabled = false; }
 }
 
 async function mostrarParcela() {
@@ -366,7 +444,6 @@ async function analizar(ev) {
   try {
     const [d] = await Promise.all([cargarAnalisis(estado.parcela, leerRotacion()), esperar(900)]);
     estado.datos = d;
-    estado.ultimaSiembra = leerRotacion().rotacion[2];
     pintar(d);
     avisoEjemplo();
     $("#resultados").hidden = false;
@@ -394,7 +471,7 @@ function pintar(d) {
   pintarSelectorPlan(d);
   pintarPlan(d);
   pintarTierra(d.suelo);
-  $("#avisos").innerHTML = (d.avisos || []).map((a) => `<li>${esc(a)}</li>`).join("");
+  $("#avisos").innerHTML = "";
 }
 
 function insignias(d) {
@@ -444,7 +521,7 @@ function pintarVeredicto(d) {
       <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
         <li>Quitamos las legumbres que no aguantan tu tierra.</li>
         <li>Contamos los años malos de cada una por sequía, calor o heladas. Los últimos 15 años pesan la mitad.</li>
-        <li>Sumamos 3 campañas: cosecha × precio − costes + abono ahorrado. Las ayudas de la PAC las ves en «¿Cumplo la PAC?».</li>
+        <li>Sumamos 3 campañas: cosecha × precio − costes + abono ahorrado.</li>
         ${eq ? `<li>${esc(eq)}</li>` : ""}
       </ol></details>
     </div>`;
@@ -522,34 +599,46 @@ function pintarPrimaveras(c) {
   const serie = (vals) => c.anios.map((a, i) => ({ a, v: vals?.[i] })).filter((x) => x.v !== null && x.v !== undefined);
   const lluvia = serie(c.lluvia_primavera_mm), calor = serie(c.dias_calor_mayo_30);
   const seca = c.umbral_primavera_seca_mm ?? 120, humeda = c.umbral_primavera_humeda_mm ?? 180;
-  const catLluvia = (v) => (v < seca ? "seca" : v > humeda ? "humeda" : "normal");
-  const catCalor = (v) => (v === 0 ? "calor0" : v <= 3 ? "calor1" : "calor2");
-  const tira = (s, cat, txt) => {
-    const n = s.length, corte = Math.max(0, n - 15);
-    return `<div class="tira" style="grid-template-columns:repeat(${n},1fr)">${s.map((x) => `<button type="button" class="anio anio--${cat(x.v)}" data-globo="${esc(`${x.a}: ${txt(x.v)}`)}" aria-label="${esc(`${x.a}: ${txt(x.v)}`)}"></button>`).join("")}</div>
-      <div class="tira-anios" style="grid-template-columns:repeat(${n},1fr)">${s.map((x, i) => (i % 5 === 0 ? `<span style="grid-column:${i + 1} / span 5">${x.a}</span>` : "")).join("")}</div>
-      <div class="marco-15" style="grid-template-columns:${corte}fr 15fr"><span>${s[0].a}-${s[corte - 1]?.a ?? ""}</span><span>Últimos 15 años</span></div>`;
-  };
   const pct = (s, fn, desde, hasta) => { const t = s.slice(desde, hasta); return t.length ? Math.round((t.filter((x) => fn(x.v)).length / t.length) * 100) : 0; };
+
+  const grafica = ({ s, cat, txt, linea, lineaTxt, unidad }) => {
+    const n = s.length, corte = Math.max(0, n - 15);
+    const max = Math.max(linea * 1.25, ...s.map((x) => x.v)) * 1.05;
+    const barras = s.map((x, i) => {
+      const h = Math.max(2, (x.v / max) * 100);
+      const t = `${x.a}: ${txt(x.v)}`;
+      return `<button type="button" class="barra barra--${cat(x.v)}${i < corte ? " barra--antes" : ""}" style="--h:${h}%" data-globo="${esc(t)}" aria-label="${esc(t)}"></button>`;
+    }).join("");
+    const anios = s.map((x, i) => (i === 0 || i === n - 1 || x.a % 10 === 0 ? `<span style="grid-column:${i + 1}">${x.a}</span>` : "")).join("");
+    return `<div class="grafica" style="--n:${n}">
+      <div class="grafica__zona">
+        <div class="grafica__reciente" style="left:${(corte / n) * 100}%"><span>Últimos 15 años</span></div>
+        <div class="grafica__linea" style="bottom:${(linea / max) * 100}%"><span>${esc(lineaTxt)}</span></div>
+        <div class="grafica__barras">${barras}</div>
+      </div>
+      <div class="grafica__anios">${anios}</div>
+    </div>`;
+  };
+  const bloque = (icono, titulo, ayuda, cifra, cifraTxt, antes, graf, leyenda) => `
+    <article class="clima-bloque">
+      <header class="clima-bloque__cabeza">
+        <h3>${ico(icono)} ${titulo} ${tip(ayuda)}</h3>
+        <div class="clima-cifra"><strong>${cifra}</strong><span>${cifraTxt}<br><em>${antes}</em></span></div>
+      </header>
+      ${graf}
+      <div class="clima-leyenda">${leyenda.map(([cls, t]) => `<span><i class="barra--${cls}"></i>${t}</span>`).join("")}</div>
+    </article>`;
+
   const cl = Math.max(0, lluvia.length - 15), cc = Math.max(0, calor.length - 15);
-  const medLluvia = (t) => (t.length ? t.reduce((a, x) => a + x.v, 0) / t.length : 0);
   $("#primaveras").innerHTML = `
-    <div class="tira-bloque">
-      <div class="tira-titulo"><h3>${ico("i-gota")} Lluvia en primavera ${tip("seca")}</h3></div>
-      ${tira(lluvia, catLluvia, (v) => `${num(v, 0)} mm de lluvia en primavera`)}
-      <div class="leyenda-tira"><span><i style="background:var(--amapola)"></i>Seca (menos de ${seca} mm)</span><span><i style="background:#a7c49a"></i>Normal</span><span><i style="background:var(--cielo)"></i>Húmeda (más de ${humeda} mm)</span></div>
-    </div>
-    ${calor.length ? `<div class="tira-bloque">
-      <div class="tira-titulo"><h3>${ico("i-sol")} Calor en mayo ${tip("flor")}</h3></div>
-      ${tira(calor, catCalor, (v) => `${v} días de más de 30 °C en mayo`)}
-      <div class="leyenda-tira"><span><i style="background:var(--rastrojo)"></i>Ninguno</span><span><i style="background:#e3b85c"></i>De 1 a 3 días</span><span><i style="background:var(--amapola)"></i>Más de 3 días</span></div>
-    </div>` : ""}
-    <div class="conclusion">
-      <div><strong>${pct(lluvia, (v) => v < seca, cl, lluvia.length)} %</strong>primaveras secas ahora<em>antes: ${pct(lluvia, (v) => v < seca, 0, cl)} %</em></div>
-      ${calor.length ? `<div><strong>${pct(calor, (v) => v > 3, cc, calor.length)} %</strong>mayos con calor fuerte ahora<em>antes: ${pct(calor, (v) => v > 3, 0, cc)} %</em></div>` : ""}
-      <div><strong>${num(medLluvia(lluvia.slice(cl)), 0)} mm</strong>de lluvia en primavera ahora<em>media desde ${lluvia[0].a}: ${num(medLluvia(lluvia), 0)} mm</em></div>
-    </div>
-    <p class="nota">"Ahora" son los últimos 15 años. Fuente: ${esc(c.fuente)}; clima de tu comarca (unos 50 km).</p>`;
+    ${bloque("i-gota", "Lluvia de marzo a mayo", "seca",
+      `${pct(lluvia, (v) => v < seca, cl, lluvia.length)} %`, "primaveras secas en los últimos 15 años", `antes, ${pct(lluvia, (v) => v < seca, 0, cl)} %`,
+      grafica({ s: lluvia, cat: (v) => (v < seca ? "seca" : v > humeda ? "humeda" : "normal"), txt: (v) => `${num(v, 0)} mm`, linea: seca, lineaTxt: `${seca} mm`, unidad: "mm" }),
+      [["seca", "Seca"], ["normal", "Normal"], ["humeda", "Húmeda"]])}
+    ${calor.length ? bloque("i-sol", "Días de más de 30 °C en mayo", "flor",
+      `${pct(calor, (v) => v > 3, cc, calor.length)} %`, "mayos con calor fuerte en los últimos 15 años", `antes, ${pct(calor, (v) => v > 3, 0, cc)} %`,
+      grafica({ s: calor, cat: (v) => (v === 0 ? "calor0" : v <= 3 ? "calor1" : "calor2"), txt: (v) => `${v} ${v === 1 ? "día" : "días"} de más de 30 °C`, linea: 3, lineaTxt: "3 días", unidad: "días" }),
+      [["calor0", "Ninguno"], ["calor1", "1 a 3 días"], ["calor2", "Más de 3"]]) : ""}`;
 }
 
 function pintarSelectorPlan(d) {
@@ -652,14 +741,15 @@ function pintarPlan(d) {
     return `${enlace}<div class="campania"><div class="campania__nombre"><strong>${esc(nombre(c))}</strong><span>${anio}-${String(anio + 1).slice(2)}</span></div><div class="franja-marco"><div class="franja">${franja}</div>${marca}</div></div>
       <div class="campania campania--riesgo"><div class="campania__riesgo">Riesgo</div><div class="carril">${carril}</div></div>`;
   }).join("");
-  $("#plan").innerHTML = `<div class="plan-marco">${meses}${filas}</div>
-    <div class="leyenda-plan">
-      <span><i style="background:var(--veza)"></i>Legumbre</span><span><i style="background:var(--trigo)"></i>Cereal</span><span><i style="background:var(--amapola)"></i>Flor</span><span><i class="rayado"></i>Rastrojo ${tip("rastrojo")}</span>
-      <span class="leyenda-plan__sep"></span>
-      <span><b class="riesgo riesgo--leyenda">${ico("i-gota")}</b>Sequía</span><span><b class="riesgo riesgo--leyenda">${ico("i-sol")}</b>Calor</span><span><b class="riesgo riesgo--leyenda">${ico("i-hielo")}</b>Helada</span>
-      <span class="escala-riesgo"><i class="riesgo--alto"></i>A menudo <i class="riesgo--medio"></i>A veces <i class="riesgo--bajo"></i>Rara vez</span>
+  const leyenda = `<div class="plan-leyenda" aria-label="Leyenda">
+      <div class="plan-leyenda__grupo"><span class="plan-leyenda__titulo">En el campo</span>
+        <span><i class="sw sw--leg"></i>Legumbre</span><span><i class="sw sw--cer"></i>Cereal</span><span><i class="sw sw--flor"></i>Floración</span><span><i class="sw sw--ras"></i>Rastrojo</span></div>
+      <div class="plan-leyenda__grupo"><span class="plan-leyenda__titulo">Peligros</span>
+        <span>${ico("i-gota")}Sequía</span><span>${ico("i-sol")}Calor</span><span>${ico("i-hielo")}Helada</span>
+        <span class="plan-leyenda__escala"><i class="riesgo--alto"></i><i class="riesgo--medio"></i><i class="riesgo--bajo"></i>de frecuente a raro</span></div>
     </div>`;
-  $("#plan-nota").textContent = "Toca un icono de riesgo para ver cuántos años pasó. Meses orientativos para secano de Castilla y León.";
+  $("#plan").innerHTML = `${leyenda}<div class="plan-marco">${meses}${filas}</div>`;
+  $("#plan-nota").textContent = "";
 }
 
 // Rangos de pH de cada legumbre: Univ. de León, Vida Rural 2009
@@ -695,115 +785,11 @@ function pintarTierra(s) {
       <div class="composicion__barra" role="img" aria-label="Arena ${ar} %, limo ${li} %, arcilla ${cl} %">
         <div class="c-arena" style="width:${(ar / tot) * 100}%">Arena ${ar} %</div><div class="c-limo" style="width:${(li / tot) * 100}%">Limo ${li} %</div><div class="c-arcilla" style="width:${(cl / tot) * 100}%">Arcilla ${cl} %</div>
       </div>
-      <div class="composicion__pie"><span>De qué está hecha tu tierra (${esc(s.textura)})</span><span>Fuente: ${esc(s.fuente || "SoilGrids")}</span></div>
+      <div class="composicion__pie"><span>De qué está hecha tu tierra (${esc(s.textura)})</span></div>
     </div>
-    <div class="claves-tierra">${claves.map((c) => `<article class="clave"><div class="clave__cabeza">${ico(c.ico)}<h3>${esc(c.titulo)}</h3></div><p class="clave__dato">${esc(c.dato)}</p><p>${esc(c.texto)}</p>${c.extra || ""}</article>`).join("")}</div>
-    <p class="nota">Orientativo. Fósforo y potasio: hace falta un análisis de tierra.</p>`;
+    <div class="claves-tierra">${claves.map((c) => `<article class="clave"><div class="clave__cabeza">${ico(c.ico)}<h3>${esc(c.titulo)}</h3></div><p class="clave__dato">${esc(c.dato)}</p><p>${esc(c.texto)}</p>${c.extra || ""}</article>`).join("")}</div>`;
 }
 
-
-// ---------- PAC: ecorrégimen de rotación y ayuda a las legumbres ----------
-// Cifras oficiales (FEGA / Junta de CyL). Orientativas: se revisan cada campaña.
-const PAC = {
-  rotacion_min: 0.25,      // CyL, campaña 2026/27: el 25 % de la tierra de cultivo cambia de cultivo cada año
-  mejorantes_min: 0.10,    // al menos el 10 % con especies mejorantes...
-  leguminosas_min: 0.05,   // ...y de ellas, leguminosas al menos el 5 %
-  eco_tramo1: 42.81, eco_tramo2: 29.967, eco_umbral_ha: 70, eco_plurianual: 25, // secano peninsular, provisional 2026
-  legumbres_eur_ha: 80.585093,   // lenteja, garbanzo, judía (definitivo 2025)
-  resto_leg_eur_ha: 62.324195,   // guisante, habas, altramuz, yeros, veza (definitivo 2025)
-  fuentes: [
-    ["Rotación al 25 % en Castilla y León (campaña 2026/27)", "https://www.agronewscastillayleon.com/?p=201284"],
-    ["Mejorantes 10 % y leguminosas 5 % (nota del FEGA)", "https://www.agronewscastillayleon.com/el-fega-publica-una-nota-aclaratoria-sobre-los-ecoregimenes-2023-2027"],
-    ["Importes provisionales del ecorrégimen 2026", "https://www.agronewscastillayleon.com/ecorregimenes-pac-2026-importes-hectarea-anticipo-75"],
-    ["Importes definitivos de la ayuda a legumbres 2025", "https://www.agronewscastillayleon.com/fega-importes-definitivos-ayudas-pac-2025-agricolas-ganaderas"]
-  ]
-};
-const LEGUMBRES_PAC = ["lenteja", "garbanzo"];
-const ayudaLeg = (c) => (LEGUMBRES_PAC.includes(c) ? PAC.legumbres_eur_ha : LEGUMINOSAS.includes(c) ? PAC.resto_leg_eur_ha : 0);
-const ecoEurHa = (ha) => (Math.min(ha, PAC.eco_umbral_ha) * PAC.eco_tramo1 + Math.max(0, ha - PAC.eco_umbral_ha) * PAC.eco_tramo2) / ha;
-const pacEstado = { opcion: null, total: null, plurianual: true };
-
-function evaluarPac(cultivos, previo, haParcela, haTotal) {
-  const parte = haParcela / haTotal;
-  return cultivos.map((c, i) => {
-    const antes = i === 0 ? previo : cultivos[i - 1];
-    const rota = c !== antes ? parte : 0;
-    const leg = LEGUMINOSAS.includes(c) ? parte : 0;
-    const ok = { rotacion: rota >= PAC.rotacion_min, mejorantes: leg >= PAC.mejorantes_min, leguminosas: leg >= PAC.leguminosas_min };
-    const cumple = ok.rotacion && ok.mejorantes && ok.leguminosas;
-    const eco = cumple ? ecoEurHa(haTotal) * haTotal + (pacEstado.plurianual ? PAC.eco_plurianual * haTotal : 0) : 0;
-    const asociada = ayudaLeg(c) * haParcela;
-    const faltaLeg = Math.max(0, PAC.mejorantes_min * haTotal - leg * haTotal);
-    return { c, anio: CFG.CAMPANA_INICIAL + i, rota, leg, ok, cumple, eco, asociada, faltaLeg };
-  });
-}
-
-function mostrarPac() {
-  const caja = $("#pac-contenido");
-  const d = estado.datos, p = estado.parcela;
-  if (!d) {
-    caja.innerHTML = `<div class="pac-vacio"><p>Primero dinos qué has sembrado en tu parcela. Con eso comprobamos la PAC de cada rotación.</p><a class="btn btn--oscuro" href="#/mi-parcela">Ir a mi parcela</a></div>`;
-    return;
-  }
-  const ops = [{ id: "__actual", t: "Lo que siembras ahora", cultivos: d.rotacion_actual.cultivos }, ...(d.ranking || []).map((l) => ({ id: l.cultivo, t: `Con ${nombre(l.cultivo).toLowerCase()}`, cultivos: l.rotacion }))];
-  if (!pacEstado.opcion || !ops.some((o) => o.id === pacEstado.opcion)) pacEstado.opcion = d.ranking?.[0]?.cultivo || "__actual";
-  if (!pacEstado.total) pacEstado.total = p.superficie_ha;
-  const previo = estado.ultimaSiembra || d.rotacion_actual.cultivos[2];
-  const total = Math.max(p.superficie_ha, Number(pacEstado.total) || p.superficie_ha);
-  const res = Object.fromEntries(ops.map((o) => [o.id, evaluarPac(o.cultivos, previo, p.superficie_ha, total)]));
-  const r = res[pacEstado.opcion];
-  const suma = (x) => x.reduce((a, y) => a + y.eco + y.asociada, 0);
-  const anios = r.filter((x) => x.cumple).length;
-  const gana = suma(r), ahora = suma(res.__actual);
-  const marca = (b) => `<span class="pac-ok pac-ok--${b ? "si" : "no"}">${ico(b ? "i-ok" : "i-mal")}</span>`;
-  const pct = (x) => `${Math.round(x * 100)} %`;
-  caja.innerHTML = `
-    <div class="selector pac-selector" role="tablist">${ops.map((o) => `<button type="button" role="tab" data-id="${esc(o.id)}" aria-selected="${o.id === pacEstado.opcion}">${esc(o.t)}</button>`).join("")}</div>
-
-    <div class="pac-veredicto pac-veredicto--${anios === 3 ? "si" : anios ? "parte" : "no"}">
-      <div class="pac-veredicto__sello">${ico(anios === 3 ? "i-ok" : anios ? "i-medio" : "i-mal")}</div>
-      <div>
-        <h2>${anios === 3 ? "Cumples los 3 años" : anios ? `Cumples ${anios} de 3 años` : "No cumples el ecorrégimen"}</h2>
-        <p>${anios === 3 ? "Tu explotación tendría legumbre todos los años." : "El ecorrégimen pide legumbre cada año en al menos el 10 % de tu tierra, no solo un año de cada tres."}</p>
-      </div>
-      <div class="pac-veredicto__cifra"><strong>${eur(gana)}</strong><span>en ayudas en 3 campañas${pacEstado.opcion !== "__actual" ? `<br>${gana - ahora >= 0 ? "+" : "−"}${eur(Math.abs(gana - ahora))} frente a lo de ahora` : ""}</span></div>
-    </div>
-
-    <div class="pac-ajustes">
-      <label>Tierra de cultivo de toda tu explotación
-        <span class="pac-campo"><input type="number" id="pac-total" min="${p.superficie_ha}" step="0.1" value="${esc(String(total))}" inputmode="decimal"> ha</span>
-        <small>Esta parcela: ${num(p.superficie_ha)} ha. Si tienes más tierras, ponlas aquí.</small>
-      </label>
-      <label class="pac-check"><input type="checkbox" id="pac-plurianual" ${pacEstado.plurianual ? "checked" : ""}> Me comprometo a repetirlo al año siguiente <small>+${PAC.eco_plurianual} €/ha</small></label>
-    </div>
-
-    <div class="pac-tabla-marco"><table class="pac-tabla">
-      <thead><tr><th>Campaña</th><th>Cambia de cultivo<small>mín. ${pct(PAC.rotacion_min)}</small></th><th>Especies mejorantes<small>mín. ${pct(PAC.mejorantes_min)}</small></th><th>Leguminosas<small>mín. ${pct(PAC.leguminosas_min)}</small></th><th>Ayudas</th></tr></thead>
-      <tbody>${r.map((x) => `<tr class="${x.cumple ? "pac-fila--si" : ""}">
-        <th><strong>${esc(nombre(x.c))}</strong><span>${x.anio}-${String(x.anio + 1).slice(2)}</span></th>
-        <td data-l="Cambia de cultivo">${marca(x.ok.rotacion)}<b>${pct(x.rota)}</b></td>
-        <td data-l="Mejorantes">${marca(x.ok.mejorantes)}<b>${pct(x.leg)}</b></td>
-        <td data-l="Leguminosas">${marca(x.ok.leguminosas)}<b>${pct(x.leg)}</b></td>
-        <td class="pac-euros" data-l="Ayudas"><strong>${eur(x.eco + x.asociada)}</strong>${x.eco ? `<span>Ecorrégimen ${eur(x.eco)}</span>` : `<span class="pac-falta">Te faltan ${num(x.faltaLeg)} ha de legumbre</span>`}${x.asociada ? `<span>Ayuda legumbre ${eur(x.asociada)}</span>` : ""}</td>
-      </tr>`).join("")}</tbody>
-    </table></div>
-
-    ${anios < 3 ? `<div class="pac-consejo">${ico("i-brote")}<p><strong>Para cobrar todos los años:</strong> escalona. Pon legumbre cada año en una parte distinta de tu tierra, al menos ${num(PAC.mejorantes_min * total)} ha. Así cada parcela tiene su año de legumbre y la explotación cumple siempre.</p></div>` : ""}
-
-    <div class="pac-reglas">
-      <div><strong>${pct(PAC.rotacion_min)}</strong><span>de tu tierra cambia de cultivo cada año</span></div>
-      <div><strong>${pct(PAC.mejorantes_min)}</strong><span>con especies mejorantes</span></div>
-      <div><strong>${pct(PAC.leguminosas_min)}</strong><span>de ese total, leguminosas</span></div>
-      <div><strong>${num(PAC.eco_tramo1, 2)} €</strong><span>por ha de ecorrégimen en secano (primeras ${PAC.eco_umbral_ha} ha)</span></div>
-      <div><strong>${num(PAC.legumbres_eur_ha, 0)} €</strong><span>por ha de lenteja o garbanzo</span></div>
-      <div><strong>${num(PAC.resto_leg_eur_ha, 0)} €</strong><span>por ha de guisante, habas, yeros…</span></div>
-    </div>
-    <p class="nota">Orientativo. Calculamos como si el resto de tu tierra no cambiara de cultivo ni tuviera legumbre. El ecorrégimen se cobra por toda la tierra de cultivo; la ayuda asociada, solo por las hectáreas de legumbre. Las cifras cambian cada campaña: confírmalo con tu técnico al hacer la solicitud única. No incluye la práctica de siembra directa.</p>
-    <p class="nota">Fuentes: ${PAC.fuentes.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}</p>`;
-  caja.querySelectorAll(".pac-selector button").forEach((b) => b.addEventListener("click", () => { pacEstado.opcion = b.dataset.id; mostrarPac(); }));
-  $("#pac-total").addEventListener("change", (e) => { pacEstado.total = Number(String(e.target.value).replace(",", ".")); mostrarPac(); });
-  $("#pac-plurianual").addEventListener("change", (e) => { pacEstado.plurianual = e.target.checked; mostrarPac(); });
-}
 
 // ---------- globos de ayuda ----------
 function iniciarAyudas() {
@@ -837,6 +823,9 @@ document.addEventListener("DOMContentLoaded", () => {
   construirFormSigpac($("#form-entrar"), "Entrar");
   iniciarCampanas(); iniciarAyudas();
   $("#form-entrar").addEventListener("submit", entrar);
+  $("#form-calle").addEventListener("submit", buscarCalle);
+  $("#tab-sigpac").addEventListener("click", () => cambiarModo("sigpac"));
+  $("#tab-calle").addEventListener("click", () => cambiarModo("calle"));
   $("#formulario").addEventListener("submit", analizar);
   if (CFG.API_URL) $("#btn-ejemplo").textContent = "Probar con una parcela real de ejemplo";
   $("#btn-ejemplo").addEventListener("click", () => {
