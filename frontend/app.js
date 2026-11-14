@@ -220,7 +220,7 @@ function avisoEjemplo() {
   const ej = (estado.parcela?.origen === "ejemplo") || (estado.datos?.origen === "ejemplo");
   const av = $("#aviso-ejemplo");
   av.hidden = !ej || !estado.parcela || document.body.classList.contains("modo-intro");
-  av.textContent = "Estás viendo parcelas y datos de ejemplo inventados. Cuando esté conectada la API saldrán los datos reales.";
+  av.textContent = "Esta es la parcela de ejemplo, con datos inventados. Para ver una real, pulsa «Cambiar de parcela» y escribe su referencia SIGPAC o su dirección.";
 }
 
 // Entrada: mapa de España que se acerca a Castilla y León al hacer scroll
@@ -534,7 +534,7 @@ const valor = (l, d) => l.valor_base_eur_ha_3c + l.credito_n_kg_ha * precioN(d);
 function pintar(d) {
   const av = $("#aviso-ejemplo");
   av.hidden = d.origen !== "ejemplo";
-  av.textContent = d.origen === "ejemplo" ? "Estás viendo datos de ejemplo inventados. Cuando esté conectada la API, saldrán los datos reales de tu parcela." : "";
+  av.textContent = d.origen === "ejemplo" ? "Esta es la parcela de ejemplo, con datos inventados. Para ver una real, pulsa «Cambiar de parcela» y escribe su referencia SIGPAC o su dirección." : "";
   estado.seleccion = d.ranking?.[0]?.cultivo || null;
   estado.plan = estado.seleccion;
   pintarVeredicto(d);
