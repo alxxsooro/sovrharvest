@@ -700,3 +700,54 @@ def test_cada_leguminosa_dice_de_donde_salen_sus_numeros():
     for clave, leg in LEGUMINOSAS.items():
         assert leg["fuente_economia"], clave
         assert leg["rendimiento_kg_ha"] > 0 and leg["precio_eur_t"] > 0 and leg["coste_directo_eur_ha"] > 0
+
+
+# ---------------------------------------------------------------------------
+# 11. Provincia (Anuario MAPA) e IGP Lenteja de La Armuña
+# ---------------------------------------------------------------------------
+
+from motor.engine import _factor_provincia  # noqa: E402
+
+
+def test_factor_provincia():
+    assert _factor_provincia("lenteja", None) == 1.0                  # sin provincia
+    assert _factor_provincia("lenteja", 37) > 1.3                     # Salamanca: mucha lenteja y buena
+    assert _factor_provincia("veza_avena", 42) == 1.5                 # Soria, limitado a 1,5
+    assert _factor_provincia("lenteja", 5) == 1.0                     # Ávila: 10 ha, dato no fiable
+    for cultivo in ("guisante", "lenteja", "garbanzo", "yeros", "veza_avena"):
+        for prov in (5, 9, 24, 34, 37, 40, 42, 47, 49):
+            assert 0.6 <= _factor_provincia(cultivo, prov) <= 1.5
+
+
+def test_la_provincia_cambia_el_rendimiento_y_lo_explica():
+    sin = por_cultivo(motor())["veza_avena"]
+    soria = por_cultivo(motor(p=parcela(provincia=42)))["veza_avena"]
+    assert soria["rendimiento_esperado_kg_ha"] > sin["rendimiento_esperado_kg_ha"]
+    assert any("Soria" in m and "Anuario MAPA" in m for m in soria["motivos"])
+
+
+def test_igp_la_armuna_sube_el_precio_de_la_lenteja():
+    fuera = por_cultivo(motor(p=parcela(provincia=37, lat=40.70, lon=-5.60)))["lenteja"]
+    dentro = por_cultivo(motor(p=parcela(provincia=37, lat=41.10, lon=-5.60)))["lenteja"]
+    assert dentro["margen_campana_eur_ha"] > fuera["margen_campana_eur_ha"]
+    assert any("IGP Lenteja de La Armuña" in m for m in dentro["motivos"])
+    assert not any("IGP" in m for m in fuera["motivos"])
+    # Solo la lenteja
+    g_fuera = por_cultivo(motor(p=parcela(provincia=37, lat=40.70, lon=-5.60)))["guisante"]
+    g_dentro = por_cultivo(motor(p=parcela(provincia=37, lat=41.10, lon=-5.60)))["guisante"]
+    assert g_fuera["margen_campana_eur_ha"] == g_dentro["margen_campana_eur_ha"]
+
+
+def test_igp_no_aplica_fuera_de_salamanca():
+    # Mismas coordenadas pero otra provincia (no puede ser, pero el código no debe aplicar la IGP)
+    r = por_cultivo(motor(p=parcela(provincia=47, lat=41.10, lon=-5.60)))["lenteja"]
+    assert not any("IGP" in m for m in r["motivos"])
+
+
+def test_el_primer_puesto_cambia_segun_la_zona():
+    # Mismo clima y suelo, distinta provincia o zona IGP → no siempre gana lo mismo
+    primeros = {
+        motor(p=parcela(provincia=prov, lat=lat, lon=lon))["ranking"][0]["cultivo"]
+        for prov, lat, lon in ((47, 41.88, -5.04), (42, 41.62, -2.25), (37, 41.10, -5.60))
+    }
+    assert len(primeros) >= 2

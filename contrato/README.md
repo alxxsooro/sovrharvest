@@ -118,3 +118,9 @@ Ningún campo cambia de nombre, pero **los valores en €/ha cambian de escala**
 - El ranking se ordena por lo que ve el agricultor: `valor_base_eur_ha_3c + credito_n_kg_ha × precio_n`.
 - Campos nuevos en `ranking[]`: `rendimiento_esperado_kg_ha` y `margen_campana_eur_ha`. El primer `motivo` dice el rendimiento esperado.
 - Rendimientos, precios y costes, con sus fuentes, al principio de `motor/engine.py` (`LEGUMINOSAS` y `CULTIVOS_ROTACION`).
+
+## Provincia e IGP (v7)
+
+- `parcela.provincia` (código INE de provincia, sale de la referencia SIGPAC). El rendimiento de cada leguminosa se ajusta por su ventaja relativa en la provincia frente al trigo (Anuario MAPA 2023, campaña 2022). Si cambia mucho, aparece en `motivos` ("En Soria la veza-avena rinde más...").
+- Lenteja dentro de la zona de la IGP Lenteja de La Armuña (aproximada por coordenadas): precio de la IGP (1.100 €/t, Lonja de Salamanca) y un motivo que lo explica.
+- Parcelas de demo con datos reales: ver "Demo parcels" en el `README.md` principal.

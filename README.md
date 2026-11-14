@@ -67,6 +67,19 @@ Open **http://localhost:8000/**. API docs at http://localhost:8000/docs.
 
 Tests: `pytest` (engine, adapter and API, without network).
 
+### Demo parcels (real SIGPAC references, dryland arable land)
+
+Chosen so that each one shows a different result with real NASA and SoilGrids data:
+
+| Parcel | SIGPAC reference | What it shows |
+|---|---|---|
+| Tierra de Campos (Valladolid) | `47-136-0-0-2-12-2` | Calcareous soil: pea first, lupin discarded |
+| La Armuña (Salamanca) | `37-230-0-0-501-27-1` | Inside the *Lenteja de La Armuña* PGI area: lentil first |
+| Campo de Gómara (Soria) | `42-152-0-4-6-26-1` | Vetch-oat forage first (Soria's yields for vetch) |
+| Aliste (Zamora) | `49-190-0-0-33-787-3` | Acid soil (pH 6.1): lupin enters the ranking, nothing discarded |
+
+Besides the climate, each legume's yield is adjusted by its relative performance in the province compared with wheat (MAPA Statistical Yearbook 2023, 2022 campaign), and lentil inside the La Armuña PGI area uses the PGI price (Salamanca exchange). The PGI area is approximated with a rectangle around its 34 municipalities, because SIGPAC municipality codes are not INE codes.
+
 ## Data collection API (`datos/servidor.py`)
 
 `main.py` uses this module internally, so you do not need to run it separately. It can still be run on its own for testing the data collection.

@@ -143,3 +143,9 @@ def test_analyze_pasa_pendiente_y_vegetacion_al_motor(con_recogida):
     assert d["parcela"]["pendiente_media_pct"] == 3.1
     assert d["confianza"]["nivel"] == "sin_dato"      # solo 4 campañas: pocas
     assert "satélite" in d["confianza"]["texto"]
+
+
+def test_analyze_pasa_la_provincia_al_motor(con_recogida):
+    con_recogida()
+    d = client.get("/analyze", params={"referencia": REF}).json()
+    assert d["parcela"]["provincia"] == 47

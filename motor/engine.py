@@ -572,6 +572,68 @@ def _contar_buenos_anios(riesgos: list[dict], series: dict, idx: list[int]) -> i
     return buenos
 
 
+# ---------------------------------------------------------------------------
+# Rendimiento por provincia (Anuario de Estadística del MAPA 2023, campaña 2022;
+# garbanzo, 2021). Rendimiento de secano en kg/ha y superficie de secano en ha.
+# Se usa la VENTAJA RELATIVA de cada leguminosa en la provincia frente al trigo:
+#     (leguminosa provincia / leguminosa CyL) / (trigo provincia / trigo CyL)
+# Así no se cuenta dos veces el clima (que ya entra año a año con NASA POWER): lo que
+# añade la estadística es qué leguminosas se dan mejor en cada provincia (suelos,
+# variedades, oficio). Si la leguminosa ocupa menos de 300 ha en la provincia, el dato
+# no es fiable y no se usa. Se limita entre 0,6 y 1,5. Un solo año: es una orientación.
+# ---------------------------------------------------------------------------
+PROVINCIAS = {5: "Ávila", 9: "Burgos", 24: "León", 34: "Palencia", 37: "Salamanca",
+              40: "Segovia", 42: "Soria", 47: "Valladolid", 49: "Zamora"}
+_REND_PROVINCIA = {   # cultivo: {provincia: (kg/ha secano, ha secano)}, "CyL": total
+    "trigo":    {5: (1855, 33122), 9: (3310, 204297), 24: (1950, 38142), 34: (3207, 112221),
+                 37: (2670, 63722), 40: (2250, 64879), 42: (2171, 106461), 47: (2530, 103064),
+                 49: (1602, 67169), "CyL": (2632, 793077)},
+    "guisante": {5: (606, 542), 9: (1100, 3286), 24: (530, 663), 34: (800, 4711), 37: (900, 1535),
+                 40: (600, 1621), 42: (700, 1301), 47: (1000, 21048), 49: (700, 6309),
+                 "CyL": (897, 41016)},
+    "lenteja":  {5: (157, 10), 9: (500, 801), 24: (320, 30), 34: (400, 1559), 37: (700, 814),
+                 40: (700, 199), 42: (135, 353), 47: (500, 7707), 49: (300, 89), "CyL": (491, 11562)},
+    "garbanzo": {5: (287, 172), 9: (500, 626), 24: (340, 352), 34: (500, 253), 37: (600, 1640),
+                 40: (700, 457), 42: (301, 165), 47: (500, 2498), 49: (500, 1551), "CyL": (517, 7714)},
+    "yeros":    {5: (539, 28), 9: (1200, 1395), 34: (400, 159), 37: (700, 72), 40: (600, 354),
+                 42: (1000, 5043), 47: (600, 1398), 49: (400, 99), "CyL": (929, 8548)},
+    # Veza en grano: orientación para la veza-avena forrajera
+    "veza_avena": {5: (184, 78), 9: (1000, 5770), 24: (340, 1583), 34: (400, 10917), 37: (800, 1860),
+                   40: (600, 4640), 42: (850, 693), 47: (500, 4583), 49: (400, 3720), "CyL": (571, 33844)},
+    "altramuz": {24: (320, 18), 40: (600, 47), 49: (1000, 8), "CyL": (575, 73)},
+}
+_SUPERFICIE_MIN_HA = 300
+_FACTOR_PROVINCIA_MIN, _FACTOR_PROVINCIA_MAX = 0.6, 1.5
+
+
+def _factor_provincia(cultivo: str, provincia: int | None) -> float:
+    """Ventaja relativa de la leguminosa en la provincia frente al trigo (1 = como en CyL)."""
+    tabla = _REND_PROVINCIA.get(cultivo, {})
+    if provincia not in tabla or provincia not in _REND_PROVINCIA["trigo"]:
+        return 1.0
+    rend, ha = tabla[provincia]
+    if ha < _SUPERFICIE_MIN_HA:
+        return 1.0
+    relativo = (rend / tabla["CyL"][0]) / (_REND_PROVINCIA["trigo"][provincia][0] / _REND_PROVINCIA["trigo"]["CyL"][0])
+    return max(_FACTOR_PROVINCIA_MIN, min(_FACTOR_PROVINCIA_MAX, relativo))
+
+
+# IGP Lenteja de La Armuña (pliego de condiciones, MAPA 2023): 34 términos municipales
+# del norte de Salamanca (Calzada de Valdunciel, Villamayor, Topas, Pedrosillo el Ralo,
+# Villares de la Reina...). SIGPAC no da el nombre del municipio y sus códigos no son
+# los del INE, así que la zona se aproxima con un rectángulo que la cubre (40,95-41,24 N,
+# 5,86-5,40 O). Precio: Lonja de Salamanca, 3-nov-2026, lenteja de La Armuña 1.100 €/t.
+_IGP_ARMUNA = {"lat": (40.95, 41.24), "lon": (-5.86, -5.40), "precio_eur_t": 1100}
+
+
+def _en_igp_armuna(parcela: dict) -> bool:
+    lat, lon = parcela.get("lat"), parcela.get("lon")
+    if lat is None or lon is None or parcela.get("provincia") not in (None, 37):
+        return False
+    return (_IGP_ARMUNA["lat"][0] <= lat <= _IGP_ARMUNA["lat"][1]
+            and _IGP_ARMUNA["lon"][0] <= lon <= _IGP_ARMUNA["lon"][1])
+
+
 # Lluvia de primavera de un año "normal": mediana de NASA POWER en Tierra de Campos
 # (Valladolid), 1982-2025 = 120 mm. Fija para toda CyL: así las zonas más lluviosas
 # (norte de Burgos, León) rinden más que las secas, que es lo que tiene que salir.
@@ -718,6 +780,8 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
     factor_agua = _factor_agua_util(agua_util)
     pendiente = parcela.get("pendiente_media_pct")
     clase_pendiente = _clase_pendiente(pendiente)
+    provincia = parcela.get("provincia")
+    igp_armuna = _en_igp_armuna(parcela)
 
     # ---- Rotación actual: mismo método que las leguminosas --------------------
     riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]),
@@ -800,9 +864,13 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         if leg["cosecha_a_ras"] and clase_pendiente:
             perdida_suelo += _PEN_PENDIENTE[clase_pendiente]  # pérdidas al cosechar
         factor_suelo = max(0.1, 1.0 - perdida_suelo)
+        factor_prov = _factor_provincia(clave, provincia)
         rendimiento = _rendimiento_esperado(leg, riesgos, series, idx, idx_rec, secano,
-                                            factor_agua, factor_suelo)
-        margen_leg = _margen(leg, rendimiento)
+                                            factor_agua, factor_suelo * factor_prov)
+        economia = dict(leg)
+        if clave == "lenteja" and igp_armuna:
+            economia["precio_eur_t"] = _IGP_ARMUNA["precio_eur_t"]
+        margen_leg = _margen(economia, rendimiento)
         # Rotación leguminosa → trigo → cebada, más el ecorrégimen de rotación con mejorantes
         valor_base = round(margen_leg + margen_trigo + margen_cebada + _PAC_HASTA_70_HA, 1)
         valor_total = valor_base + leg["credito_n_kg_ha"] * precio_n
@@ -817,6 +885,8 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             "anios_buenos_15":      anios_buenos_15,
             "riesgo_principal":     _riesgo_principal(riesgos, series, idx_rec),
             "motivos":              [_motivo_rendimiento(leg, rendimiento, margen_leg)] +
+                                    _motivos_zona(clave, leg, provincia, factor_prov,
+                                                  clave == "lenteja" and igp_armuna) +
                                     _generar_motivos(leg, riesgos, series, idx_rec, secano,
                                                      ph, calizo, drenaje, arcilla, co, n_suelo,
                                                      agua_util, factor_agua, pendiente, clase_pendiente),
@@ -867,6 +937,28 @@ def _score(valor: float, buenos_15: int, n_rec: int, prioridad: str, bonus_suelo
     if prioridad == "suelo":
         return valor + bonus_suelo
     return valor
+
+
+_ARTICULO = {"guisante": ("el", "rinde"), "lenteja": ("la", "rinde"), "garbanzo": ("el", "rinde"),
+             "yeros": ("los", "rinden"), "altramuz": ("el", "rinde"), "veza_avena": ("la", "rinde")}
+
+
+def _motivos_zona(clave: str, leg: dict, provincia: int | None, factor_prov: float, igp: bool) -> list[str]:
+    motivos = []
+    nombre = PROVINCIAS.get(provincia, "tu provincia")
+    articulo, verbo = _ARTICULO.get(clave, ("el", "rinde"))
+    cultivo = f"{articulo} {leg['nombre'].split(' (')[0].lower()}"
+    if factor_prov >= 1.1:
+        motivos.append(f"En {nombre} {cultivo} {verbo} más que en el resto de CyL, "
+                       f"comparado con el trigo (Anuario MAPA): +{(factor_prov - 1) * 100:.0f} %")
+    elif factor_prov <= 0.9:
+        motivos.append(f"En {nombre} {cultivo} {verbo} menos que en el resto de CyL, "
+                       f"comparado con el trigo (Anuario MAPA): {(factor_prov - 1) * 100:.0f} %")
+    if igp:
+        motivos.append(f"Tu parcela está en la zona de la IGP Lenteja de La Armuña: se paga a unos "
+                       f"{_IGP_ARMUNA['precio_eur_t']:,} €/t (Lonja de Salamanca) si la inscribes en el "
+                       "Consejo Regulador".replace(",", "."))
+    return motivos
 
 
 def _motivo_rendimiento(leg: dict, rendimiento: float, margen: float) -> str:
