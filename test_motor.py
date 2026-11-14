@@ -21,7 +21,7 @@ print("RANKING")
 print("=" * 60)
 for item in resultado["ranking"]:
     credito_n   = item["credito_n_kg_ha"]
-    precio_n    = ejemplo["economia"]["precio_n_defecto_eur_kg"]
+    precio_n    = ejemplo["economia"]["precio_n"]["valor_eur_kg_n"]
     valor_total = round(item["valor_base_eur_ha_3c"] + credito_n * precio_n, 1)
     print(
         f"  {item['puesto']}. {item['nombre']:<20} "
