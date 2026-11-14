@@ -56,29 +56,49 @@ function salir() {
 }
 
 // ---------- SIGPAC ----------
+const CLAVES_REF = ["provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"];
+const NOMBRES_REF = ["Provincia", "Municipio", "Agregado", "Zona", "Polígono", "Parcela", "Recinto"];
+
+// Acepta "47 136 0 0 2 12 2", "47:136:0:0:2:12:2", "47-136-2-12"... (4 números: agregado y zona 0, recinto 1; 5: con recinto)
+function partirRef(texto) {
+  const n = (texto.match(/\d+/g) || []).map(Number);
+  if (n.length === 7) return n;
+  if (n.length === 4) return [n[0], n[1], 0, 0, n[2], n[3], 1];
+  return null;
+}
+
 function construirFormSigpac(form, texto) {
   const p = form.dataset.prefijo;
-  const campo = (n, nombre, k, extra = "") => `<div class="campo"><label for="${p}-${k}"><i>${n}</i>${nombre}</label><input id="${p}-${k}" name="${k}" inputmode="numeric" pattern="[0-9]*" ${extra}></div>`;
   form.innerHTML = `
-    <div class="campo campo--ancho"><label for="${p}-provincia"><i>1</i>Provincia</label>
-      <select id="${p}-provincia" name="provincia" required><option value="">Elige la provincia</option>${Object.entries(PROVINCIAS).map(([c, n]) => `<option value="${c}">${String(c).padStart(2, "0")} · ${esc(n)}</option>`).join("")}</select></div>
-    ${campo(2, "Municipio", "municipio", "required")}
-    ${campo(3, "Agregado", "agregado", 'value="0"')}
-    ${campo(4, "Zona", "zona", 'value="0"')}
-    ${campo(5, "Polígono", "poligono", "required")}
-    ${campo(6, "Parcela", "parcela", "required")}
-    ${campo(7, "Recinto", "recinto", 'value="1"')}
-    <p class="ayuda-ref">En el mismo orden que en tu declaración de la PAC. Agregado y zona casi siempre son 0; recinto, 1. Ejemplo: 47 · 86 · 0 · 0 · 12 · 34 · 1.</p>
+    <label class="ref-caja__titulo" for="${p}-ref">Referencia SIGPAC</label>
+    <input class="ref-caja" id="${p}-ref" name="ref" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="47 136 0 0 2 12 2" required>
+    <div class="ref-vista" aria-live="polite">${NOMBRES_REF.map((t, i) => `<span class="ref-vista__seg" data-i="${i}"><b>·</b><small>${t}</small></span>`).join("")}</div>
+    <p class="ayuda-ref">Los 7 números separados por espacios, guiones o dos puntos. Si solo pones 4 (provincia, municipio, polígono y parcela), agregado y zona serán 0 y recinto 1.</p>
     <button type="submit" class="btn btn--principal">${esc(texto)}</button>`;
+  const caja = form.elements.ref;
+  const vista = () => {
+    const crudo = (caja.value.match(/\d+/g) || []).map(Number);
+    const ref = crudo.length === 7 ? crudo : null;
+    form.querySelectorAll(".ref-vista__seg").forEach((seg, i) => {
+      const v = crudo[i];
+      seg.querySelector("b").textContent = v ?? "·";
+      seg.classList.toggle("ref-vista__seg--lleno", v !== undefined);
+      seg.classList.toggle("ref-vista__seg--siguiente", !ref && i === crudo.length);
+      seg.title = i === 0 && PROVINCIAS[v] ? PROVINCIAS[v] : "";
+    });
+    const prov = (ref || crudo)[0];
+    form.querySelector('.ref-vista__seg[data-i="0"] small').textContent = PROVINCIAS[prov] || "Provincia";
+  };
+  caja.addEventListener("input", vista);
+  form.ponerRef = (r) => { caja.value = CLAVES_REF.map((k) => r[k] ?? 0).join(" "); vista(); };
+  vista();
 }
 
 function leerFormSigpac(form) {
-  const v = (n) => form.elements[n].value.trim();
-  const faltan = ["provincia", "municipio", "poligono", "parcela"].filter((n) => !/^\d+$/.test(v(n)));
-  const etiquetas = { provincia: "provincia", municipio: "municipio", poligono: "polígono", parcela: "parcela" };
-  if (faltan.length) throw new Error(`Rellena con números: ${faltan.map((x) => etiquetas[x]).join(", ")}.`);
-  const n = (x, def) => (/^\d+$/.test(v(x)) ? Number(v(x)) : def);
-  return { provincia: n("provincia"), municipio: n("municipio"), agregado: n("agregado", 0), zona: n("zona", 0), poligono: n("poligono"), parcela: n("parcela"), recinto: n("recinto", 1) };
+  const ref = partirRef(form.elements.ref.value);
+  if (!ref) throw new Error("Escribe la referencia completa: provincia, municipio, polígono y parcela como mínimo.");
+  if (!PROVINCIAS[ref[0]]) throw new Error(`La provincia ${ref[0]} no es de Castilla y León (05 Ávila, 09 Burgos, 24 León, 34 Palencia, 37 Salamanca, 40 Segovia, 42 Soria, 47 Valladolid, 49 Zamora).`);
+  return Object.fromEntries(CLAVES_REF.map((k, i) => [k, ref[i]]));
 }
 
 async function buscarSigpac(ref) {
@@ -281,21 +301,7 @@ function irAlAcceso() {
   setTimeout(() => $("#e-provincia").focus({ preventScroll: true }), SIN_MOVIMIENTO ? 0 : 900);
 }
 
-// Usos SIGPAC que se pueden cultivar
-const USOS_CULTIVO = ["TA"];
-const USOS = { TA: "tierra arable", TH: "huerta", PS: "pastizal", PR: "pasto arbustivo", PA: "pasto con arbolado", FO: "forestal", VI: "viñedo", OV: "olivar", FY: "frutales", FS: "frutos secos", IM: "improductivo", ZU: "zona urbana", CA: "viales", AG: "agua", ED: "edificaciones", IV: "invernaderos" };
-
-function limpiarAvisosEntrada() { $("#error-entrar").hidden = true; $("#no-apta").hidden = true; }
-
-function mostrarNoApta(p) {
-  const uso = p.uso_sigpac ? (USOS[p.uso_sigpac] || p.uso_texto || p.uso_sigpac) : "un uso que no es de cultivo";
-  const caja = $("#no-apta");
-  caja.innerHTML = `<div class="no-apta__icono">${ico("i-mal")}</div>
-    <div><strong>Esta parcela no es tierra de cultivo</strong>
-    <p>Según el SIGPAC es <b>${esc(uso)}</b>${p.uso_sigpac ? ` (${esc(p.uso_sigpac)})` : ""}. Solo podemos recomendar rotaciones en tierra arable.</p>
-    <span class="no-apta__ref">${esc(refTexto(p.referencia))}</span></div>`;
-  caja.hidden = false;
-}
+function limpiarAvisosEntrada() { $("#error-entrar").hidden = true; }
 
 // Nombre del sitio a partir de las coordenadas (OpenStreetMap)
 async function direccionDe(centro) {
@@ -310,7 +316,6 @@ async function direccionDe(centro) {
 }
 
 async function abrirParcela(p) {
-  if (p.descartado || (p.uso_sigpac && !USOS_CULTIVO.includes(p.uso_sigpac))) { mostrarNoApta(p); return; }
   if (p.origen !== "ejemplo") p.lugar = (await direccionDe(p.centro)) || p.lugar;
   guardarParcela(p);
   estado.datos = null; $("#resultados").hidden = true;
@@ -369,39 +374,96 @@ async function elegirCalle(r, boton) {
     if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).error || "No hay ninguna parcela SIGPAC en ese punto.");
     const p = await resp.json();
     // La misma finca con su referencia SIGPAC: se rellena el formulario
-    const f = $("#form-entrar");
-    Object.entries(p.referencia).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+    $("#form-entrar").ponerRef(p.referencia);
     await abrirParcela(p);
   } catch (e) {
     $("#error-entrar").textContent = e.message; $("#error-entrar").hidden = false;
   } finally { boton.classList.remove("cargando"); boton.disabled = false; }
 }
 
-async function mostrarParcela() {
-  const p = estado.parcela;
-  estado.lugar = p.lugar;
+// Parcela que se está viendo: la mía o una que se ha pinchado en el mapa
+const activa = () => estado.activa || estado.parcela;
+const esMia = (p) => Boolean(p?.referencia && estado.parcela) && refTexto(p.referencia) === refTexto(estado.parcela.referencia);
+
+function pintarFicha(p, cargando = false) {
+  const mia = esMia(p);
+  $("#ficha-parcela").classList.toggle("ficha-parcela--otra", !mia);
+  if (cargando) { $("#ficha-parcela").innerHTML = `<p class="ficha-parcela__lugar">${ico("i-pin")} Buscando la parcela…</p><h1>Otra parcela</h1><div class="ficha-cargando"></div>`; return; }
   $("#ficha-parcela").innerHTML = `
-    <p class="ficha-parcela__lugar">${ico("i-pin")} ${esc(p.lugar)}</p>
-    <h1>Tu parcela</h1>
+    <p class="ficha-parcela__lugar">${ico("i-pin")} ${esc(p.lugar || "")}</p>
+    <h1>${mia ? "Tu parcela" : "Otra parcela"}</h1>
     ${refHTML(p.referencia)}
     <div class="ficha-datos">
       <div><strong>${num(p.superficie_ha)}</strong><span>hectáreas</span></div>
       <div><strong>${p.regadio ? "Regadío" : "Secano"}</strong><span>${esc(p.uso_texto || p.uso_sigpac || "")}</span></div>
     </div>
     <div class="botones">
-      <button type="button" class="btn btn--oscuro" id="btn-acercar">${ico("i-lupa")} De cerca</button>
-      <button type="button" class="btn btn--claro" id="btn-region">Toda la región</button>
-    </div>`;
+      ${mia ? `<button type="button" class="btn btn--oscuro" id="btn-acercar">${ico("i-lupa")} De cerca</button>
+      <button type="button" class="btn btn--claro" id="btn-region">Toda la región</button>`
+    : `<button type="button" class="btn btn--oscuro" id="btn-volver">Volver a mi parcela</button>
+      <button type="button" class="btn btn--claro" id="btn-acercar">${ico("i-lupa")} De cerca</button>`}
+    </div>
+    <p class="ficha-pista">${mia ? "Pincha otra parcela en el mapa para ver sus datos." : "Tu parcela sigue marcada en rojo."}</p>`;
+  const mapa = estado.mapas["mapa-parcela"];
+  const hueco = window.innerWidth > 860 ? { paddingTopLeft: [380, 40], paddingBottomRight: [40, 40] } : { padding: [30, 30] };
+  const acercar = () => mapa.flyToBounds(L.geoJSON(p.geometria).getBounds(), { maxZoom: 17, duration: SIN_MOVIMIENTO ? 0 : 1.2, ...hueco });
+  $("#btn-acercar").onclick = acercar;
+  if ($("#btn-region")) $("#btn-region").onclick = () => mapa.flyToBounds([[40.08, -7.08], [43.24, -1.77]], { duration: SIN_MOVIMIENTO ? 0 : 1.2 });
+  if ($("#btn-volver")) $("#btn-volver").onclick = () => elegirParcela(estado.parcela);
   document.querySelector(`#formulario input[name=riego][value=${p.regadio ? "regadio" : "secano"}]`).checked = true;
+  estado.lugar = p.lugar;
+  return acercar;
+}
+
+async function elegirParcela(p) {
+  const mapa = estado.mapas["mapa-parcela"];
+  estado.activa = esMia(p) ? null : p;
+  if (estado.capas.activa) { estado.capas.activa.remove(); estado.capas.activa = null; }
+  if (!esMia(p)) {
+    estado.capas.activa = L.geoJSON(p.geometria, { style: { color: "#f3f1e6", weight: 3, fillColor: "#2f6e99", fillOpacity: 0.35 } }).addTo(mapa);
+    estado.capas.recinto.eachLayer((l) => l.bringToFront?.());
+  }
+  const acercar = pintarFicha(p);
+  acercar();
+  // Si ya había un análisis, se repite para la parcela elegida sin mover la página
+  if (estado.datos) await analizar(null, { quieto: true });
+}
+
+async function pincharMapa(e) {
+  if (!CFG.API_URL) { aviso("Para ver otras parcelas hace falta conectar la API."); return; }
+  if (estado.buscandoClic) return;
+  estado.buscandoClic = true;
+  const marca = L.circleMarker(e.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#2f6e99", fillOpacity: 1 }).addTo(estado.mapas["mapa-parcela"]);
+  pintarFicha({}, true);
+  try {
+    const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/punto?${new URLSearchParams({ lat: e.latlng.lat, lon: e.latlng.lng })}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No hay ninguna parcela SIGPAC ahí.");
+    const p = await r.json();
+    p.lugar = (await direccionDe(p.centro)) || p.lugar;
+    await elegirParcela(p);
+  } catch (err) {
+    pintarFicha(activa());
+    aviso(err.message);
+  } finally { marca.remove(); estado.buscandoClic = false; }
+}
+
+function aviso(texto) {
+  let t = $("#aviso-mapa");
+  if (!t) { t = document.createElement("div"); t.id = "aviso-mapa"; t.className = "aviso-mapa"; t.setAttribute("role", "status"); $(".parcela-hero").appendChild(t); }
+  t.textContent = texto; t.hidden = false;
+  clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), 4000);
+}
+
+async function mostrarParcela() {
+  const p = estado.parcela;
+  estado.activa = null;
   const { mapa } = await pintarCastilla("mapa-parcela", p.referencia.provincia);
   if (estado.capas.recinto) estado.capas.recinto.remove();
+  if (estado.capas.activa) { estado.capas.activa.remove(); estado.capas.activa = null; }
   estado.capas.recinto = dibujarRecinto(mapa, p, "#b83a2c", `Tu parcela · ${num(p.superficie_ha)} ha`);
   $("#localizador").innerHTML = localizadorSVG(p);
-  const limites = L.geoJSON(p.geometria).getBounds();
-  const hueco = window.innerWidth > 860 ? { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] } : { padding: [30, 30] };
-  const acercar = () => mapa.flyToBounds(limites, { maxZoom: 17, duration: SIN_MOVIMIENTO ? 0 : 1.6, ...hueco });
-  const region = () => mapa.flyToBounds([[40.08, -7.08], [43.24, -1.77]], { duration: SIN_MOVIMIENTO ? 0 : 1.2 });
-  $("#btn-acercar").onclick = acercar; $("#btn-region").onclick = region;
+  if (!mapa._clicParcela) { mapa.on("click", pincharMapa); mapa._clicParcela = true; }
+  const acercar = pintarFicha(p);
   setTimeout(() => {
     mapa.invalidateSize();
     mapa.fitBounds([[40.08, -7.08], [43.24, -1.77]]);
@@ -430,6 +492,10 @@ async function cargarAnalisis(parcela, r) {
     const ref = parcela.referencia_texto || ["provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"].map((k) => parcela.referencia[k] ?? 0).join("-");
     const q = new URLSearchParams({ referencia: ref, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
     const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
+    if (resp.status === 422) {
+      const j = await resp.json().catch(() => ({}));
+      throw new Error((j.avisos || []).join(". ") || j.error || "esta parcela no se puede analizar");
+    }
     if (!resp.ok) throw new Error(`el servidor respondió ${resp.status}`);
     return resp.json();
   }
@@ -440,22 +506,24 @@ async function cargarAnalisis(parcela, r) {
   return d;
 }
 
-async function analizar(ev) {
-  ev.preventDefault();
+async function analizar(ev, { quieto = false } = {}) {
+  ev?.preventDefault();
   const err = $("#error-form"); err.hidden = true;
-  $("#cargando").hidden = false; $("#resultados").hidden = true;
-  $("#cargando").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "center" });
+  $("#cargando").hidden = false;
+  if (!quieto) { $("#resultados").hidden = true; $("#cargando").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "center" }); }
+  else $("#resultados").classList.add("resultados--cargando");
   try {
-    const [d] = await Promise.all([cargarAnalisis(estado.parcela, leerRotacion()), esperar(900)]);
+    const [d] = await Promise.all([cargarAnalisis(activa(), leerRotacion()), esperar(quieto ? 300 : 900)]);
     estado.datos = d;
     pintar(d);
     avisoEjemplo();
     $("#resultados").hidden = false;
-    $("#veredicto").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
+    if (!quieto) $("#veredicto").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
   } catch (e) {
-    err.textContent = `No hemos podido analizar la parcela: ${e.message}. Inténtalo de nuevo en un momento.`;
+    err.textContent = `No hemos podido analizar ${esMia(activa()) ? "tu parcela" : "esta parcela"}: ${e.message}.`;
     err.hidden = false;
-  } finally { $("#cargando").hidden = true; }
+    if (quieto) $("#resultados").hidden = true;
+  } finally { $("#cargando").hidden = true; $("#resultados").classList.remove("resultados--cargando"); }
 }
 
 // ---------- 3. resultados ----------
@@ -832,10 +900,19 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#tab-calle").addEventListener("click", () => cambiarModo("calle"));
   $("#formulario").addEventListener("submit", analizar);
   if (CFG.API_URL) $("#btn-ejemplo").textContent = "Probar con una parcela real de ejemplo";
-  $("#btn-ejemplo").addEventListener("click", () => {
+  $("#btn-ejemplo").addEventListener("click", async (ev) => {
     const f = $("#form-entrar");
-    Object.entries(CFG.API_URL ? { provincia: 47, municipio: 136, agregado: 0, zona: 0, poligono: 2, parcela: 12, recinto: 2 } : { provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }).forEach(([k, v]) => (f.elements[k].value = v));
-    f.requestSubmit();
+    limpiarAvisosEntrada();
+    if (!CFG.API_URL) { f.ponerRef({ provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }); f.requestSubmit(); return; }
+    const b = ev.currentTarget; b.disabled = true; b.textContent = "Buscando una parcela de cereal…";
+    try {
+      const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/ejemplo`);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No hemos podido traer la parcela de ejemplo.");
+      const p = await r.json();
+      f.ponerRef(p.referencia);
+      await abrirParcela(p);
+    } catch (e) { $("#error-entrar").textContent = e.message; $("#error-entrar").hidden = false; }
+    finally { b.disabled = false; b.textContent = "Probar con una parcela real de ejemplo"; }
   });
   $("#btn-salir").addEventListener("click", salir);
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-ir]"); if (b) irA(b.dataset.ir); });

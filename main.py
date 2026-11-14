@@ -153,18 +153,57 @@ def sigpac_punto(lat: float = Query(...), lon: float = Query(...)):
     if _servidor is None:
         return _sin_recogida()
     try:
-        import recogida as _rc  # type: ignore[import-not-found]
-        r = _rc.http_get(
-            f"https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfobypoint/4258/{lon}/{lat}.json",
-            timeout=30, reintentos=2, headers={"Accept-Encoding": "gzip"})
-        d = r.json()
-        d = d[0] if isinstance(d, list) and d else d
+        d = _recinto_en_punto(lat, lon)
         claves = ("provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto")
         ref = {k: int(d[k]) for k in claves}
     except Exception:  # noqa: BLE001
         return JSONResponse(status_code=404, content={
             "error": "No hay ningún recinto SIGPAC en ese punto (o el SIGPAC no responde)."})
     return sigpac(**ref)
+
+
+# Puntos de tierra de cereal de secano en Castilla y León para la parcela de ejemplo.
+# Se usa el primero cuyo recinto sea tierra arable (TA) y de secano.
+_PUNTOS_EJEMPLO = [
+    (41.6, -4.9),       # comprobado por A: devuelve un recinto real
+    (42.10, -4.95),     # Villalón de Campos (Tierra de Campos)
+    (41.93, -5.08),     # Medina de Rioseco
+    (42.15, -4.70),     # Paredes de Nava
+    (41.87, -4.70),     # Montes Torozos
+    (42.30, -4.60),     # Osorno
+    (41.45, -5.55),     # La Armuña
+]
+_ejemplo_real: dict | None = None
+
+
+def _recinto_en_punto(lat: float, lon: float) -> dict:
+    import recogida as _rc  # type: ignore[import-not-found]
+    r = _rc.http_get(
+        f"https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfobypoint/4258/{lon}/{lat}.json",
+        timeout=30, reintentos=2, headers={"Accept-Encoding": "gzip"})
+    d = r.json()
+    return d[0] if isinstance(d, list) and d else d
+
+
+@app.get("/sigpac/ejemplo")
+def sigpac_ejemplo():
+    """Una parcela real de tierra arable de secano, para el botón de ejemplo de la web."""
+    global _ejemplo_real
+    if _servidor is None:
+        return _sin_recogida()
+    if _ejemplo_real is None:
+        claves = ("provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto")
+        for lat, lon in _PUNTOS_EJEMPLO:
+            try:
+                d = _recinto_en_punto(lat, lon)
+                if d.get("uso_sigpac") == "TA" and not d.get("coef_regadio"):
+                    _ejemplo_real = {k: int(d[k]) for k in claves}
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+    if _ejemplo_real is None:
+        return JSONResponse(status_code=404, content={"error": "El SIGPAC no responde ahora mismo."})
+    return sigpac(**_ejemplo_real)
 
 
 # ---------------------------------------------------------------------------
