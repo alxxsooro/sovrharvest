@@ -565,3 +565,67 @@ def test_confianza_usa_el_ndvi_de_mayo_antes_que_el_maximo():
     conf = run_motor(parcela(), suelo(), c, vegetacion=veg)["confianza"]
     assert conf["nivel"] == "alta"
     assert "mayo" in conf["fuente"]
+
+
+# ---------------------------------------------------------------------------
+# 9. Rotación actual con otros cultivos
+# ---------------------------------------------------------------------------
+
+from motor.engine import CULTIVOS_ROTACION  # noqa: E402
+
+CULTIVOS_WEB = ["trigo", "trigo_duro", "cebada", "avena", "centeno", "triticale", "girasol", "barbecho"]
+
+
+def actual(cultivos, c=None):
+    return motor(p=parcela(rotacion_actual=cultivos), c=c)["rotacion_actual"]
+
+
+def test_trigo_cebada_trigo_sigue_valiendo_180_sin_riesgos():
+    r = actual(["trigo", "cebada", "trigo"])
+    assert r["valor_eur_ha_3c"] == 180.0
+    assert [d["cultivo"] for d in r["valor_por_campana"]] == ["trigo", "cebada", "trigo"]
+
+
+def test_cada_cultivo_vale_distinto():
+    valores = {k: actual([k, k, k])["valor_eur_ha_3c"] for k in CULTIVOS_WEB}
+    assert valores["trigo"] > valores["cebada"] > valores["girasol"] > valores["barbecho"]
+    assert valores["barbecho"] < 0                    # labores sin cosecha
+    assert actual(["trigo", "barbecho", "trigo"])["valor_eur_ha_3c"] < actual(["trigo", "cebada", "trigo"])["valor_eur_ha_3c"]
+
+
+def test_el_clima_penaliza_a_los_cereales_y_no_al_girasol_ni_al_barbecho():
+    seco = clima(lluvia_primavera_mm=[40.0] * N_ANIOS)
+    assert actual(["trigo", "trigo", "trigo"], seco)["valor_eur_ha_3c"] < actual(["trigo", "trigo", "trigo"])["valor_eur_ha_3c"]
+    assert actual(["girasol", "barbecho", "girasol"], seco)["valor_eur_ha_3c"] == \
+        actual(["girasol", "barbecho", "girasol"])["valor_eur_ha_3c"]
+
+
+def test_girasol_avisa_de_que_su_riesgo_no_se_calcula():
+    r = motor(p=parcela(rotacion_actual=["girasol", "trigo", "cebada"]))
+    assert any("girasol" in a for a in r["avisos"])
+
+
+def test_cultivo_desconocido_se_valora_como_trigo_y_avisa():
+    r = motor(p=parcela(rotacion_actual=["quinoa", "cebada", "trigo"]))
+    assert r["rotacion_actual"]["valor_eur_ha_3c"] == 180.0
+    assert any("quinoa" in a for a in r["avisos"])
+
+
+def test_las_leguminosas_se_comparan_con_la_rotacion_elegida():
+    # Con barbecho la rotación actual vale menos, así que el factor dinero mejora
+    con_trigo = factores(motor(p=parcela(rotacion_actual=["trigo", "cebada", "trigo"])), "yeros")["dinero"]
+    con_barbecho = factores(motor(p=parcela(rotacion_actual=["trigo", "barbecho", "trigo"])), "yeros")["dinero"]
+    assert con_barbecho["nivel"] == "bien"
+    assert con_trigo["texto"] != con_barbecho["texto"]
+
+
+def test_calendario_tiene_todos_los_cultivos_de_la_web():
+    cal = motor()["calendario"]
+    for k in CULTIVOS_WEB + list(LEGUMINOSAS):
+        assert k in cal, k
+    assert cal["barbecho"] == {"siembra": [], "floracion": [], "cosecha": []}
+
+
+def test_cada_cultivo_dice_su_fuente():
+    for k, c in CULTIVOS_ROTACION.items():
+        assert c["fuente"], k

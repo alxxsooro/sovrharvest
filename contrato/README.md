@@ -101,3 +101,4 @@ La web ya no pregunta la prioridad: manda siempre `prioridad=ganar`. El ranking 
 | `suelo.agua_util_pct` | Agua útil del suelo (SoilGrids). Ajusta el umbral de sequía de primavera: el suelo que guarda más agua aguanta mejor; aparece en `motivos` |
 
 Llamada con datos reales: `GET /analyze?referencia=47-136-0-0-2-12-2&rotacion=trigo,cebada,trigo&riego=secano`. Devuelve además `sigpac`, `vegetacion`, `lluvia_imerg_mensual_mm`, `pendientes` (fuentes que aún se descargan) y `completo`.
+| `rotacion_actual.valor_por_campana` | Valor de cada campaña de la rotación del agricultor: `[{"cultivo": "trigo", "valor_eur_ha": 58.3}, ...]`. Cada cultivo (trigo, trigo duro, cebada, avena, centeno, triticale, girasol, barbecho) tiene su propio valor según rendimiento, precio de lonja y costes; las fuentes están en `CULTIVOS_ROTACION` de `motor/engine.py` |

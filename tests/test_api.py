@@ -58,3 +58,9 @@ def test_sirve_la_web():
     assert "SovrHarvest" in r.text
     assert client.get("/frontend/config.js").status_code == 200
     assert client.get("/contrato/ejemplo.json").json()["parcela"]
+
+
+def test_analyze_con_rotacion_de_girasol_y_barbecho():
+    d = client.get("/analyze", params={"lat": 41.88, "lon": -5.04, "rotacion": "girasol,trigo,barbecho"}).json()
+    assert d["rotacion_actual"]["cultivos"] == ["girasol", "trigo", "barbecho"]
+    assert [x["cultivo"] for x in d["rotacion_actual"]["valor_por_campana"]] == ["girasol", "trigo", "barbecho"]

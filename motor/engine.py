@@ -126,6 +126,100 @@ CEREAL: dict = {
     "pen_helada_invierno": 0.00,
 }
 
+# ---------------------------------------------------------------------------
+# Cultivos de la rotación actual (los que deja elegir la web)
+# ---------------------------------------------------------------------------
+# Margen por campaña = rendimiento × precio − costes directos (sin arrendamiento ni
+# coste de oportunidad, que no cambian con el cultivo). Luego se escala para que
+# trigo-cebada-trigo valga CEREAL["valor_ref"] (180 €/ha en 3 campañas), que es la
+# escala en la que están los valores de las leguminosas. Así lo que cuenta de las
+# fuentes es la diferencia ENTRE cultivos, no el nivel absoluto.
+#
+# Fuentes:
+#  [R] Rendimientos: Junta de Castilla y León, previsión de cosecha de julio de 2025
+#      (trigo 4.550, cebada 4.770, avena 3.460, triticale 3.700, centeno 2.900 kg/ha),
+#      × 0,84 para pasar de un año excepcional a uno normal (media de CyL ≈ 3,9 t/ha
+#      frente a 4,63 t/ha en 2025).
+#  [P] Precios: Lonja de Segovia, 5-nov-2026 (trigo 229, cebada 221, avena 198,
+#      centeno 207, girasol 500 €/t) y Lonja de León, 4-nov-2026 (avena 200,
+#      centeno 197, triticale 216 €/t). Si hay dos, la media.
+#  [C] Costes: Universidad de Valladolid para la Junta de CyL, campaña 2024-25
+#      (Díaz-Ambrona y Muñiz, 2025): coste total medio de trigo 894,86 y cebada
+#      950,86 €/ha; sin arrendamiento (17,3 %) ni coste de oportunidad (2,5 %).
+#  [G] Girasol de secano: 800-1.100 kg/ha (Oleokelsa, Diario de Valladolid 2026)
+#      y costes de 400-450 €/ha (UPA-COAG, 2026).
+# Sin fuente (estimación): costes de avena, centeno y triticale (proporción de los
+# del trigo o la cebada), trigo duro (sin cotización en CyL: igual que el trigo
+# blando) y barbecho (labores sin cosecha).
+_FACTOR_ANIO_NORMAL = 0.84
+_SIN_RENTA = 1 - 0.1734 - 0.0245      # costes directos = total sin arrendamiento ni oportunidad
+
+CULTIVOS_ROTACION: dict[str, dict] = {
+    "trigo":      {"nombre": "Trigo blando", "invierno": True,
+                   "rendimiento_kg_ha": 4550 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 229,
+                   "coste_directo_eur_ha": 894.86 * _SIN_RENTA, "fuente": "[R] [P] [C]"},
+    "trigo_duro": {"nombre": "Trigo duro", "invierno": True,
+                   "rendimiento_kg_ha": 4550 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 229,
+                   "coste_directo_eur_ha": 894.86 * _SIN_RENTA,
+                   "fuente": "estimación: sin cotización en CyL, como el trigo blando"},
+    "cebada":     {"nombre": "Cebada", "invierno": True,
+                   "rendimiento_kg_ha": 4770 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 221,
+                   "coste_directo_eur_ha": 950.86 * _SIN_RENTA, "fuente": "[R] [P] [C]"},
+    "avena":      {"nombre": "Avena", "invierno": True,
+                   "rendimiento_kg_ha": 3460 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 199,
+                   "coste_directo_eur_ha": 0.85 * 950.86 * _SIN_RENTA,
+                   "fuente": "[R] [P]; coste estimado (85 % del de la cebada)"},
+    "centeno":    {"nombre": "Centeno", "invierno": True,
+                   "rendimiento_kg_ha": 2900 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 202,
+                   "coste_directo_eur_ha": 0.75 * 950.86 * _SIN_RENTA,
+                   "fuente": "[R] [P]; coste estimado (75 % del de la cebada)"},
+    "triticale":  {"nombre": "Triticale", "invierno": True,
+                   "rendimiento_kg_ha": 3700 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 216,
+                   "coste_directo_eur_ha": 0.90 * 894.86 * _SIN_RENTA,
+                   "fuente": "[R] [P]; coste estimado (90 % del del trigo)"},
+    "girasol":    {"nombre": "Girasol", "invierno": False,
+                   "rendimiento_kg_ha": 950, "precio_eur_t": 500,
+                   "coste_directo_eur_ha": 425, "fuente": "[G] [P]"},
+    "barbecho":   {"nombre": "Barbecho", "invierno": False,
+                   "rendimiento_kg_ha": 0, "precio_eur_t": 0,
+                   "coste_directo_eur_ha": 60,
+                   "fuente": "estimación: labores y herbicida sin cosecha"},
+}
+
+
+def _margen(c: dict) -> float:
+    return c["rendimiento_kg_ha"] / 1000 * c["precio_eur_t"] - c["coste_directo_eur_ha"]
+
+
+# Escala: trigo-cebada-trigo = CEREAL["valor_ref"]
+_ESCALA_ROTACION = CEREAL["valor_ref"] / (
+    2 * _margen(CULTIVOS_ROTACION["trigo"]) + _margen(CULTIVOS_ROTACION["cebada"]))
+for _c in CULTIVOS_ROTACION.values():
+    _c["valor_campana_eur_ha"] = round(_margen(_c) * _ESCALA_ROTACION, 1)
+
+
+def _valor_rotacion_actual(cultivos: list[str], pen_cereal: float) -> tuple[float, list[dict], list[str]]:
+    """
+    Valor de la rotación del agricultor en 3 campañas. A los cereales de invierno se
+    les descuenta el riesgo climático (el mismo que a las leguminosas); el girasol
+    (de verano) y el barbecho no se penalizan.
+    """
+    avisos, detalle, total = [], [], 0.0
+    for clave in cultivos:
+        c = CULTIVOS_ROTACION.get(clave)
+        if c is None:
+            avisos.append(f"No tenemos datos de '{clave}' en la rotación actual: se ha valorado como trigo.")
+            clave, c = "trigo", CULTIVOS_ROTACION["trigo"]
+        v = _margen(c) * _ESCALA_ROTACION          # sin redondear: se redondea el total
+        if c["invierno"] and v > 0:
+            v *= (1.0 - pen_cereal)
+        detalle.append({"cultivo": clave, "valor_eur_ha": round(v, 1)})
+        total += v
+    if "girasol" in cultivos:
+        avisos.append("El riesgo del girasol (calor y sequía de verano) todavía no se calcula.")
+    return round(total, 1), detalle, avisos
+
+
 LEGUMINOSAS: dict[str, dict] = {
     "guisante": {
         "nombre": "Guisante",
@@ -525,9 +619,12 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
     riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]),
                               factor_agua)
     pen_cereal = min(_penalizacion_clima(riesgos_cereal, series, idx, idx_rec), 0.9)
+    cultivos_actuales = parcela.get("rotacion_actual") or ["trigo", "cebada", "trigo"]
+    valor_actual, detalle_actual, avisos_rotacion = _valor_rotacion_actual(cultivos_actuales, pen_cereal)
     rotacion_actual = {
-        "cultivos":        parcela.get("rotacion_actual", ["trigo", "cebada", "trigo"]),
-        "valor_eur_ha_3c": round(CEREAL["valor_ref"] * (1.0 - pen_cereal), 1),
+        "cultivos":        cultivos_actuales,
+        "valor_eur_ha_3c": valor_actual,
+        "valor_por_campana": detalle_actual,
         "anios_buenos_40": _contar_buenos_anios(riesgos_cereal, series, idx),
         "anios_buenos_15": _contar_buenos_anios(riesgos_cereal, series, idx_rec),
     }
@@ -612,7 +709,7 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         item["puesto"] = i + 1
         del item["_score_val"]
 
-    avisos = _avisos() + avisos_suelo + avisos_clima
+    avisos = _avisos() + avisos_suelo + avisos_clima + avisos_rotacion
     if not secano:
         avisos.append(
             "Has indicado regadío: no se cuenta el riesgo de sequía, pero los valores en € "
@@ -965,6 +1062,12 @@ def _calendario() -> dict:
         "yeros":     {"siembra": [10, 11], "floracion": [4, 5],    "cosecha": [6, 7]},
         "altramuz":  {"siembra": [10, 11], "floracion": [4, 5],    "cosecha": [7]},
         "veza_avena":{"siembra": [10, 11], "floracion": [4, 5],    "cosecha": [5, 6]},
+        "trigo_duro":{"siembra": [11, 12], "floracion": [5],       "cosecha": [7]},
+        "avena":     {"siembra": [10, 11], "floracion": [5],       "cosecha": [7]},
+        "centeno":   {"siembra": [10],     "floracion": [5],       "cosecha": [7]},
+        "triticale": {"siembra": [10, 11], "floracion": [5],       "cosecha": [7]},
+        "girasol":   {"siembra": [4, 5],   "floracion": [7],       "cosecha": [9]},
+        "barbecho":  {"siembra": [],       "floracion": [],        "cosecha": []},
     }
 
 
