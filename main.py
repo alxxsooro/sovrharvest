@@ -248,6 +248,7 @@ def analyze(
             "nombre": f"Recinto SIGPAC {sig.get('referencia_sigpac', referencia)}",
             "lugar": prov,
             "pendiente_media_pct": sig.get("pendiente_media_pct"),
+            "provincia": int(referencia.split("-")[0]) if referencia[:1].isdigit() else None,
         })
         vegetacion = datos["vegetacion"]
         suelo, clima = datos["suelo"], datos["clima"]
