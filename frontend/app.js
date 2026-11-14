@@ -82,6 +82,12 @@ function leerFormSigpac(form) {
 }
 
 async function buscarSigpac(ref) {
+  // Las dos parcelas inventadas funcionan siempre, haya API o no
+  try {
+    const j = await (await fetch("../contrato/sigpac_ejemplo.json")).json();
+    const ej = j.parcelas.find((x) => ["provincia", "municipio", "poligono", "parcela"].every((k) => x.referencia[k] === ref[k]));
+    if (ej) return { ...ej, origen: "ejemplo" };
+  } catch { /* sin ejemplos */ }
   if (CFG.API_URL) {
     const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac?${new URLSearchParams(ref)}`);
     if (r.status === 404) throw new Error("No existe esa parcela en el SIGPAC. Revisa los números.");
@@ -832,9 +838,10 @@ document.addEventListener("DOMContentLoaded", () => {
   iniciarCampanas(); iniciarAyudas();
   $("#form-entrar").addEventListener("submit", entrar);
   $("#formulario").addEventListener("submit", analizar);
+  if (CFG.API_URL) $("#btn-ejemplo").textContent = "Probar con una parcela real de ejemplo";
   $("#btn-ejemplo").addEventListener("click", () => {
     const f = $("#form-entrar");
-    Object.entries({ provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }).forEach(([k, v]) => (f.elements[k].value = v));
+    Object.entries(CFG.API_URL ? { provincia: 47, municipio: 136, agregado: 0, zona: 0, poligono: 2, parcela: 12, recinto: 2 } : { provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }).forEach(([k, v]) => (f.elements[k].value = v));
     f.requestSubmit();
   });
   $("#btn-salir").addEventListener("click", salir);
