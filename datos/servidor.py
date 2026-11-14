@@ -28,12 +28,26 @@ SALIDA = os.environ.get("SOVR_SALIDA", "salida")
 RAPIDAS = ("power", "soilgrids")
 LENTAS = ("imerg", "modis")
 DESDE, HASTA = 2015, date.today().year - 1
+DESDE_MODIS = HASTA - 4   # MODIS es muy lento (~50 s por fecha): solo las 5 últimas campañas
+HILOS_MODIS = 8
 
 app = FastAPI(title="SovrHarvest · recogida")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 pool = ThreadPoolExecutor(8)
 trabajos = {}          # clave -> {"sigpac", "centroide", "fuentes", "futuros"}
 cerrojo = threading.Lock()
+
+
+CSV_MODIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo")
+
+
+def _modis(clave, lat, lon):
+    """Si hay un CSV de AppEEARS para el recinto (demo/{referencia}.csv) se lee al instante;
+    si no, se pide al ORNL (lento)."""
+    ruta = os.path.join(CSV_MODIS, f"{clave}.csv")
+    if os.path.exists(ruta):
+        return rc.f_modis_csv(ruta)
+    return rc.f_modis(lat, lon, DESDE_MODIS, HASTA, HILOS_MODIS)
 
 
 def _lanzar(clave, ref):
@@ -61,7 +75,7 @@ def _lanzar(clave, ref):
         "power": lambda: rc.f_power(lat, lon, HASTA),
         "soilgrids": lambda: rc.f_soilgrids(lat, lon),
         "imerg": lambda: rc.f_imerg(lat, lon, DESDE, HASTA),
-        "modis": lambda: rc.f_modis(lat, lon, DESDE, HASTA, 4),
+        "modis": lambda: _modis(clave, lat, lon),
     }
 
     def correr(n):

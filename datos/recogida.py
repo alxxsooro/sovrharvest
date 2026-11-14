@@ -8,7 +8,7 @@ Entrada: referencia de recinto SIGPAC (provincia-municipio-agregado-zona-poligon
 Referente de datos: datos/RECOGIDA_DE_DATOS.md. Una consulta por fuente y recinto; cada fuente
 falla por separado y deja su error registrado sin tirar las demás.
 """
-import argparse, json, math, os, re, sys, time, calendar
+import argparse, csv, json, math, os, re, sys, threading, time, calendar
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 import requests
@@ -168,7 +168,36 @@ def f_imerg(lat, lon, anio_ini, anio_fin):
             "nota": "Vía Harmony (subconjunto espacial). mm/hora convertido a mm/mes."}
 
 
+_CACHE_MODIS = os.environ.get("SOVR_CACHE_MODIS", os.path.join("salida", "_cache_modis.json"))
+_cerrojo_cache = threading.Lock()
+
+
+def _cache_leer():
+    try:
+        with open(_CACHE_MODIS, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
 def _modis_valor(lat, lon, modis_date):
+    """Una fecha MODIS en un punto. Se guarda en caché en disco para poder reanudar."""
+    clave = f"{lat:.4f},{lon:.4f},{modis_date}"
+    with _cerrojo_cache:
+        hit = _cache_leer().get(clave)
+    if hit:
+        return hit[0], hit[1]
+    res = _modis_valor_red(lat, lon, modis_date)
+    with _cerrojo_cache:
+        c = _cache_leer()
+        c[clave] = list(res)
+        os.makedirs(os.path.dirname(_CACHE_MODIS) or ".", exist_ok=True)
+        with open(_CACHE_MODIS, "w", encoding="utf-8") as f:
+            json.dump(c, f)
+    return res
+
+
+def _modis_valor_red(lat, lon, modis_date):
     r = http_get(f"{MODIS}/subset", params=dict(latitude=lat, longitude=lon, band="250m_16_days_NDVI",
                  startDate=modis_date, endDate=modis_date, kmAboveBelow=0, kmLeftRight=0),
                  timeout=150, reintentos=3, headers={"Accept": "application/json"})
@@ -227,6 +256,44 @@ def f_modis(lat, lon, anio_ini, anio_fin, workers):
             "campanas": campanas, "ausentes_descartados": ausentes, "errores_por_fecha": errores,
             "resolucion": "250 m (índice de zona, no de parcela exacta)",
             "nota": "Fecha de arranque: primer compuesto con NDVI >= 20% de la amplitud (por confirmar)"}
+
+
+def f_modis_csv(ruta):
+    """MODIS desde un CSV de AppEEARS (MOD13Q1.061, banda 250m_16_days_NDVI) ya descargado.
+
+    Devuelve lo mismo que f_modis. AppEEARS ya entrega el NDVI con escala aplicada (0,6398) y
+    el valor ausente como -0,3 (= -3000 x 0,0001): se descarta y se registra, no se rellena.
+    Campañas = las que tengan algún compuesto entre el 1 de marzo y el 31 de mayo; lo que usa
+    el motor es max_ndvi_mar_may.
+    """
+    col = "MOD13Q1_061__250m_16_days_NDVI"
+    puntos, ausentes = [], []
+    with open(ruta, encoding="utf-8-sig", newline="") as f:
+        for fila in csv.DictReader(f):
+            try:
+                v = float(fila[col])
+            except (KeyError, ValueError):
+                ausentes.append(fila.get("Date"))
+                continue
+            if v <= -0.3:
+                ausentes.append(fila["Date"])
+            else:
+                puntos.append([fila["Date"], v])
+    puntos.sort()
+    anios = sorted({date.fromisoformat(f).year for f, _ in puntos})
+    campanas = []
+    for y in anios:
+        pm = [v for f, v in puntos if date(y, 3, 1) <= date.fromisoformat(f) <= date(y, 5, 31)]
+        if not pm:
+            continue  # campaña sin primavera en el CSV (p. ej. la que aún no ha llegado a marzo)
+        c = _campana(puntos, y) or {"campana": y}
+        c.update(max_ndvi_mar_may=round(max(pm), 4), compuestos_mar_may=len(pm))
+        campanas.append(c)
+    return {"bruto": {"archivo": os.path.basename(ruta), "compuestos": len(puntos)},
+            "series": {"ndvi": {"unidad": "NDVI (sin unidad)", "datos": puntos}},
+            "campanas": campanas, "ausentes_descartados": ausentes, "errores_por_fecha": [],
+            "resolucion": "250 m (índice de zona, no de parcela exacta)",
+            "nota": "Leído de un CSV de AppEEARS (MOD13Q1.061)."}
 
 
 # ---------------------------------------------------------------- orquestación
