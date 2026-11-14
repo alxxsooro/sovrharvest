@@ -644,3 +644,70 @@ body.modo-intro .pie { display: none; }
 #mapa-parcela { cursor: pointer; }
 .aviso-mapa { position: absolute; z-index: 600; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: .92rem; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); max-width: calc(100% - 40px); }
 .resultados--cargando { opacity: .45; pointer-events: none; transition: opacity .2s; }
+
+/* ===== Ranking de legumbres ===== */
+.ranking-marco { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); gap: 22px; align-items: start; }
+.ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.puesto-fila { width: 100%; display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; text-align: left; background: var(--papel); border: 2px solid var(--linea); border-radius: 18px; padding: 14px 16px; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+button.puesto-fila:hover { border-color: #b9c2ae; transform: translateY(-1px); }
+button.puesto-fila:focus-visible { outline: 3px solid var(--trigo); outline-offset: 2px; }
+.puesto-fila[aria-pressed="true"] { border-color: var(--cebada); box-shadow: 0 12px 30px -18px rgba(23,34,25,.6); }
+.puesto-fila__num { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--slab); font-weight: 700; font-size: 1.5rem; background: var(--campo); color: var(--tinta-2); }
+.puesto-fila--oro .puesto-fila__num { background: linear-gradient(145deg, #e9c46a, #c28f22); color: #fff; box-shadow: 0 6px 14px -6px rgba(194,143,34,.8); }
+.puesto-fila--plata .puesto-fila__num { background: linear-gradient(145deg, #dfe3df, #a8b0aa); color: #fff; }
+.puesto-fila--bronce .puesto-fila__num { background: linear-gradient(145deg, #e3b18a, #b0703e); color: #fff; }
+.puesto-fila__txt strong { display: block; font-family: var(--slab); font-size: 1.35rem; line-height: 1.15; }
+.puesto-fila__txt small { display: block; color: var(--tinta-2); font-size: .86rem; line-height: 1.3; margin-top: 2px; }
+.puesto-fila--oro .puesto-fila__txt strong { font-size: 1.6rem; }
+.puesto-fila__eur { text-align: right; display: grid; gap: 2px; min-width: 120px; }
+.puesto-fila__eur b { font-family: var(--slab); font-size: 1.35rem; }
+.puesto-fila__eur.positivo b { color: var(--veza); } .puesto-fila__eur.negativo b { color: var(--amapola); }
+.puesto-fila__eur small { font-size: .72rem; color: var(--tinta-2); }
+.puesto-fila__barra { display: block; height: 6px; border-radius: 3px; background: var(--campo); overflow: hidden; margin-top: 4px; }
+.puesto-fila__barra i { display: block; height: 100%; border-radius: 3px; background: var(--veza); margin-left: auto; }
+.puesto-fila__eur.negativo .puesto-fila__barra i { background: var(--amapola); }
+.puesto-fila--no { grid-template-columns: 48px 1fr; background: transparent; border-style: dashed; cursor: default; opacity: .8; }
+.puesto-fila--no .puesto-fila__num { background: var(--amapola-claro); color: var(--amapola); }
+.puesto-fila--no .puesto-fila__txt strong { font-size: 1.1rem; color: var(--tinta-2); }
+.ranking__sep { font-size: .8rem; font-weight: 700; color: var(--tinta-2); margin: 8px 0 -2px 4px; }
+
+/* Detalle de la legumbre elegida */
+.ranking-marco .detalle { margin-top: 0; display: block; position: sticky; top: 88px; }
+.detalle__cabeza { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.detalle__medalla { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-family: var(--slab); font-weight: 700; font-size: 1.7rem; background: var(--campo); color: var(--tinta-2); flex: none; }
+.detalle__medalla--oro { background: linear-gradient(145deg, #e9c46a, #c28f22); color: #fff; }
+.detalle__medalla--plata { background: linear-gradient(145deg, #dfe3df, #a8b0aa); color: #fff; }
+.detalle__medalla--bronce { background: linear-gradient(145deg, #e3b18a, #b0703e); color: #fff; }
+.detalle__puesto { margin: 0; font-size: .9rem; color: var(--tinta-2); font-weight: 700; }
+.detalle .detalle__cabeza h3 { font-size: 2.1rem; margin: 0; line-height: 1.05; }
+.detalle__frase { font-size: 1.08rem; line-height: 1.55; margin: 0 0 16px; }
+.detalle__frase b { color: var(--cebada); }
+.detalle__plan { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.detalle__plan div { background: var(--trigo-claro); border-radius: 12px; padding: 8px 12px; display: grid; }
+.detalle__plan div.es-leg { background: var(--veza-claro); }
+.detalle__plan small { font-size: .72rem; color: var(--tinta-2); }
+.detalle__plan strong { font-family: var(--slab); font-size: 1.05rem; }
+.detalle__plan span { color: var(--tinta-2); }
+.detalle__sub { font-size: 1.05rem; margin: 18px 0 10px; }
+.detalle .ficha { margin-top: 18px; grid-template-columns: repeat(3, 1fr); }
+.ficha__item--ok { background: var(--veza-claro); }
+@media (max-width: 960px) {
+  .ranking-marco { grid-template-columns: 1fr; }
+  .ranking-marco .detalle { position: static; }
+  .detalle .ficha { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .puesto-fila { grid-template-columns: 40px 1fr; gap: 10px; padding: 12px; }
+  .puesto-fila__num { width: 40px; height: 40px; font-size: 1.2rem; }
+  .puesto-fila__eur { grid-column: 2; text-align: left; min-width: 0; }
+  .puesto-fila__barra i { margin-left: 0; }
+}
+.detalle .cifras-leg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.detalle .cifras-leg > div { background: var(--campo); border-radius: 12px; padding: 10px 12px; font-size: .82rem; color: var(--tinta-2); line-height: 1.3; }
+.detalle .cifras-leg strong { display: block; font-size: 1.5rem; margin-bottom: 2px; color: var(--tinta); }
+.detalle .cifras-leg strong.positivo { color: var(--veza); } .detalle .cifras-leg strong.negativo { color: var(--amapola); }
+.detalle .ficha { grid-template-columns: 1fr; gap: 8px; }
+.detalle .ficha__item { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: start; padding: 12px 14px; }
+.detalle .ficha__item b { margin: 0; }
+.detalle .ficha__item ul { margin: 0; padding-left: 18px; }
+@media (max-width: 520px) { .detalle .ficha__item { grid-template-columns: 1fr; gap: 4px; } .detalle .cifras-leg { gap: 6px; } .detalle .cifras-leg > div { padding: 8px; font-size: .72rem; } .detalle .cifras-leg strong { font-size: 1.15rem; } }
