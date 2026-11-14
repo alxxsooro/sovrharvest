@@ -186,3 +186,10 @@ def test_motor_aguanta_todas_las_fuentes_caidas():
     datos = desde_recogida({"power": error("power"), "soilgrids": error("soilgrids")})
     r = run_motor({"prioridad": "ganar"}, datos["suelo"], datos["clima"] or {})
     assert len(r["ranking"]) == 6
+
+
+def test_sigpac_desde_la_vista_del_servidor():
+    # datos/servidor.py devuelve el recinto en "recinto" (sin "bruto")
+    vista = sigpac()
+    vista["recinto"] = vista.pop("bruto")
+    assert desde_recogida({"sigpac": vista})["sigpac"]["pendiente_media_pct"] == 3.1

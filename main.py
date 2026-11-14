@@ -170,6 +170,7 @@ def analyze(
     }
     precio_n = _EJEMPLO["economia"]["precio_n"]["valor_eur_kg_n"]
     extra: dict = {}
+    vegetacion = None
 
     if referencia is not None and _servidor is not None:
         r = _recoger(referencia, espera)
@@ -186,7 +187,9 @@ def analyze(
             "lon": centro.get("lon"),
             "nombre": f"Recinto SIGPAC {sig.get('referencia_sigpac', referencia)}",
             "lugar": prov,
+            "pendiente_media_pct": sig.get("pendiente_media_pct"),
         })
+        vegetacion = datos["vegetacion"]
         suelo, clima = datos["suelo"], datos["clima"]
         origen, aviso = "api", None
         extra = {
@@ -206,7 +209,7 @@ def analyze(
         if referencia is not None:
             avisos_datos.append("La recogida de datos no está disponible: se muestran datos de ejemplo.")
 
-    resultado = run_motor(parcela, suelo, clima, precio_n_eur_kg=precio_n)
+    resultado = run_motor(parcela, suelo, clima, precio_n_eur_kg=precio_n, vegetacion=vegetacion)
     resultado["avisos"] = resultado["avisos"] + avisos_datos
 
     return {

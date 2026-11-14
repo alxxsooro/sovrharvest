@@ -471,3 +471,86 @@ def test_nulls_del_contrato_v4_no_cuentan():
 def test_serie_entera_null_avisa():
     r = motor(c=clima(heladas_invierno_menos8=[None] * N_ANIOS))
     assert any("ningún dato" in a for a in r["avisos"])
+
+
+# ---------------------------------------------------------------------------
+# 8. Agua útil, pendiente y confianza (MODIS)
+# ---------------------------------------------------------------------------
+
+def test_suelo_que_guarda_agua_aguanta_mejor_la_sequia():
+    # 90 mm todos los años: seco para el guisante (100 mm) en un suelo medio,
+    # pero no en uno que guarda mucha agua (umbral 100 × 0,86 = 86 mm)
+    c = clima(lluvia_primavera_mm=[90.0] * N_ANIOS)
+    medio = por_cultivo(motor(s=suelo(agua_util_pct=15), c=c))["guisante"]
+    mucha = por_cultivo(motor(s=suelo(agua_util_pct=22), c=c))["guisante"]
+    poca  = por_cultivo(motor(s=suelo(agua_util_pct=8), c=clima(lluvia_primavera_mm=[105.0] * N_ANIOS)))["guisante"]
+    assert medio["anios_buenos_40"] == 0
+    assert mucha["anios_buenos_40"] == N_ANIOS
+    assert mucha["valor_base_eur_ha_3c"] > medio["valor_base_eur_ha_3c"]
+    assert any("guarda bastante agua" in m for m in mucha["motivos"])
+    assert poca["anios_buenos_40"] == 0          # 105 mm < 100 × 1,14 = 114 mm
+    assert any("guarda poca agua" in m for m in poca["motivos"])
+
+
+def test_agua_util_tiene_limites():
+    c = clima(lluvia_primavera_mm=[79.0] * N_ANIOS)
+    # aunque guarde muchísima agua, el umbral no baja de 100 × 0,8 = 80 mm
+    g = por_cultivo(motor(s=suelo(agua_util_pct=60), c=c))["guisante"]
+    assert g["anios_buenos_40"] == 0
+
+
+def test_agua_util_tambien_cuenta_para_el_cereal():
+    c = clima(lluvia_primavera_mm=[90.0] * N_ANIOS, umbral_primavera_seca_mm=100)
+    assert motor(s=suelo(agua_util_pct=15), c=c)["rotacion_actual"]["anios_buenos_40"] == 0
+    assert motor(s=suelo(agua_util_pct=22), c=c)["rotacion_actual"]["anios_buenos_40"] == N_ANIOS
+
+
+@pytest.mark.parametrize("pendiente, nivel", [(None, "bien"), (8, "bien"), (12, "regular"), (18, "mal")])
+def test_pendiente_afecta_a_lo_que_se_siega_a_ras(pendiente, nivel):
+    r = motor(p=parcela(pendiente_media_pct=pendiente))
+    assert factores(r, "lenteja")["suelo"]["nivel"] == nivel
+    assert factores(r, "garbanzo")["suelo"]["nivel"] == nivel
+    assert factores(r, "guisante")["suelo"]["nivel"] == "bien"     # no se siega a ras
+    llano = por_cultivo(motor())["lenteja"]["valor_base_eur_ha_3c"]
+    if nivel == "bien":
+        assert por_cultivo(r)["lenteja"]["valor_base_eur_ha_3c"] == llano
+    else:
+        assert por_cultivo(r)["lenteja"]["valor_base_eur_ha_3c"] < llano
+        assert any("Pendiente" in m for m in por_cultivo(r)["lenteja"]["motivos"])
+
+
+def _vegetacion(ndvi_por_anio):
+    return {"campanas": [{"campana": a, "max_ndvi_mar_may": v} for a, v in ndvi_por_anio.items()]}
+
+
+def test_confianza_alta_si_el_ndvi_sigue_a_la_lluvia():
+    lluvia = [60.0 + 10 * i for i in range(N_ANIOS)]
+    c = clima(lluvia_primavera_mm=lluvia)
+    veg = _vegetacion({a: 0.3 + ll / 1000 for a, ll in zip(c["anios"][-10:], lluvia[-10:])})
+    conf = run_motor(parcela(), suelo(), c, vegetacion=veg)["confianza"]
+    assert conf["nivel"] == "alta"
+    assert conf["campanas"] == 10 and conf["correlacion"] > 0.9
+    assert "MODIS" in conf["texto"]
+
+
+def test_confianza_baja_si_el_ndvi_no_sigue_a_la_lluvia():
+    lluvia = [60.0 + 10 * i for i in range(N_ANIOS)]
+    c = clima(lluvia_primavera_mm=lluvia)
+    veg = _vegetacion({a: 0.9 - ll / 1000 for a, ll in zip(c["anios"][-10:], lluvia[-10:])})
+    assert run_motor(parcela(), suelo(), c, vegetacion=veg)["confianza"]["nivel"] == "baja"
+
+
+def test_confianza_sin_dato():
+    assert motor()["confianza"]["nivel"] == "sin_dato"                        # sin MODIS
+    c = clima()
+    pocos = _vegetacion({a: 0.5 for a in c["anios"][-3:]})
+    assert run_motor(parcela(), suelo(), c, vegetacion=pocos)["confianza"]["nivel"] == "sin_dato"
+    constante = _vegetacion({a: 0.5 for a in c["anios"][-10:]})              # sin variación
+    assert run_motor(parcela(), suelo(), c, vegetacion=constante)["confianza"]["nivel"] == "sin_dato"
+
+
+def test_ph_con_coma_en_todos_los_textos():
+    r = motor(s=suelo(calizo=True, ph=8.1))
+    textos = [m for i in r["ranking"] for m in i["motivos"]] + [d["motivo"] for d in r["descartadas"]]
+    assert any("8,1" in t for t in textos)
+    assert not any("8.1" in t for t in textos)

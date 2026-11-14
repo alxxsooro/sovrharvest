@@ -14,7 +14,10 @@ completo y él decide.
      (prioridad "suelo": pesa la materia orgánica de la parcela)
 
 Datos que usa de Persona A:
-  suelo: ph, calizo, arcilla_pct, textura, carbono_organico_g_kg, nitrogeno_g_kg
+  parcela (SIGPAC): pendiente_media_pct
+  suelo: ph, calizo, arcilla_pct, textura, carbono_organico_g_kg, nitrogeno_g_kg,
+         agua_util_pct
+  vegetacion (MODIS): campanas[].max_ndvi_mar_may → "confianza" del resultado
   clima: anios, lluvia_otono_mm, lluvia_primavera_mm, dias_calor_mayo_30,
          heladas_invierno_menos8, heladas_tardias, umbral_primavera_seca_mm
   (clima.resumen lo usa solo la interfaz)
@@ -66,6 +69,25 @@ S_HEL_INV   = "heladas_invierno_menos8"
 S_HEL_TARD  = "heladas_tardias"
 _SERIES = (S_OTONO, S_PRIMAVERA, S_CALOR, S_HEL_INV, S_HEL_TARD)
 
+# Agua útil del suelo (SoilGrids, % en volumen, 0-30 cm). Un suelo que guarda más
+# agua aguanta mejor una primavera seca: se baja el umbral de sequía, y al revés.
+# Estimación: cada punto por encima de 15 % baja el umbral un 2 % (entre -20 % y +20 %).
+_AGUA_UTIL_REF    = 15.0
+_AGUA_UTIL_PASO   = 0.02
+_AGUA_UTIL_MIN, _AGUA_UTIL_MAX = 0.8, 1.2
+_AGUA_UTIL_AVISO  = 2.0     # diferencia con la referencia a partir de la que se explica
+
+# Pendiente media del recinto (SIGPAC). Lenteja y garbanzo se siegan a ras de suelo:
+# con pendiente cuesta cosecharlos y se pierde grano. Estimación.
+_PENDIENTE_MODERADA = 10.0  # %
+_PENDIENTE_FUERTE   = 15.0  # %
+_PEN_PENDIENTE = {"moderada": 0.05, "fuerte": 0.15}
+
+# Confianza: ¿el NDVI de MODIS de la parcela sigue a la lluvia de primavera de POWER?
+_NDVI_MIN_CAMPANAS = 5
+_CONFIANZA_ALTA    = 0.5    # correlación
+_CONFIANZA_MEDIA   = 0.2
+
 # Factor de la tabla comparativa (contrato v2) al que pertenece cada riesgo.
 # La primavera muy húmeda (rabia del garbanzo) no tiene fila propia: va en motivos.
 _FACTOR_DE_SERIE = {
@@ -114,6 +136,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": False,
         "penaliza_caliza": True,
         "requiere_drenaje": True,
+        "cosecha_a_ras": False,
         # clima — umbrales de riesgo (un año es "bueno" si no supera ninguno)
         "lluvia_prim_min_mm": 100,     # < 100 mm → sequía en floración (mayo)
         "lluvia_prim_max_mm": None,
@@ -144,6 +167,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": False,
         "penaliza_caliza": False,
         "requiere_drenaje": True,
+        "cosecha_a_ras": True,       # se siega muy bajo: sufre con la pendiente
         "lluvia_prim_min_mm": 60,      # muy tolerante a la sequía
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 6,
@@ -170,6 +194,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": False,   # prefiere poca cal, penaliza pero no descarta
         "penaliza_caliza": True,
         "requiere_drenaje": True,
+        "cosecha_a_ras": True,       # se siega muy bajo: sufre con la pendiente
         "lluvia_prim_min_mm": 50,
         "lluvia_prim_max_mm": 150,     # > 150 mm → riesgo de rabia (Ascochyta)
         "calor_mayo_dias_max": 5,
@@ -196,6 +221,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": False,
         "penaliza_caliza": False,
         "requiere_drenaje": False,
+        "cosecha_a_ras": False,
         "lluvia_prim_min_mm": 70,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 5,
@@ -222,6 +248,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": True,  # suelo calizo → descarta siempre
         "penaliza_caliza": False,
         "requiere_drenaje": True,
+        "cosecha_a_ras": False,
         "lluvia_prim_min_mm": 80,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 4,
@@ -248,6 +275,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "descarta_si_calizo": False,
         "penaliza_caliza": False,
         "requiere_drenaje": False,
+        "cosecha_a_ras": False,
         "lluvia_prim_min_mm": 80,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 6,
@@ -327,6 +355,24 @@ def _drenaje(suelo: dict) -> str:
     return "bueno"
 
 
+def _factor_agua_util(agua_util: float | None) -> float:
+    """Multiplica el umbral de sequía de primavera según el agua que guarda el suelo."""
+    if agua_util is None:
+        return 1.0
+    f = 1.0 - _AGUA_UTIL_PASO * (float(agua_util) - _AGUA_UTIL_REF)
+    return max(_AGUA_UTIL_MIN, min(_AGUA_UTIL_MAX, f))
+
+
+def _clase_pendiente(pendiente: float | None) -> str | None:
+    if pendiente is None:
+        return None
+    if pendiente >= _PENDIENTE_FUERTE:
+        return "fuerte"
+    if pendiente >= _PENDIENTE_MODERADA:
+        return "moderada"
+    return None
+
+
 def _factor_materia_organica(co: float | None) -> float:
     """Multiplica el bonus de suelo: cuanto más pobre el suelo, más aporta la leguminosa."""
     if co is None:
@@ -342,7 +388,8 @@ def _factor_materia_organica(co: float | None) -> float:
 # 3. RIESGOS CLIMÁTICOS
 # ---------------------------------------------------------------------------
 
-def _riesgos(p: dict, secano: bool, umbral_sequia: float | None = None) -> list[dict]:
+def _riesgos(p: dict, secano: bool, umbral_sequia: float | None = None,
+             factor_agua: float = 1.0) -> list[dict]:
     """
     Lista de riesgos que aplican a un cultivo. Cada riesgo dice qué serie mira,
     si el año es malo por debajo ('min') o por encima ('max') del umbral, su
@@ -357,7 +404,8 @@ def _riesgos(p: dict, secano: bool, umbral_sequia: float | None = None) -> list[
                       "factor": _FACTOR_DE_SERIE.get((serie, tipo))})
 
     if secano:
-        add(S_PRIMAVERA, "min", umbral_sequia if umbral_sequia is not None else p["lluvia_prim_min_mm"],
+        base = umbral_sequia if umbral_sequia is not None else p["lluvia_prim_min_mm"]
+        add(S_PRIMAVERA, "min", round(base * factor_agua),
             p["pen_sequia"], "Sequía en floración", "Primavera seca (< {u} mm)",
             "con lluvia insuficiente")
         add(S_OTONO, "min", p.get("lluvia_otono_min_mm"), p.get("pen_nascencia", 0.0),
@@ -434,12 +482,14 @@ def _fmt(u: float) -> str:
 # ---------------------------------------------------------------------------
 
 def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
-              precio_n_eur_kg: float | None = None) -> dict:
+              precio_n_eur_kg: float | None = None, vegetacion: dict | None = None) -> dict:
     """
     Entrada : parcela, suelo, clima  (formato contrato SovrHarvest).
               suelo o clima pueden ser None si su fuente ha fallado.
+              parcela.pendiente_media_pct (SIGPAC), opcional.
               precio_n_eur_kg: precio de mercado del N (economia.precio_n), para el factor dinero.
-    Salida  : dict con rotacion_actual, ranking, descartadas, calendario, avisos
+              vegetacion: bloque MODIS del adaptador, opcional (para la confianza).
+    Salida  : dict con rotacion_actual, ranking, descartadas, calendario, avisos, confianza
     """
     clima = clima or {}
     precio_n = _PRECIO_N_DEFECTO_EUR_KG if precio_n_eur_kg is None else float(precio_n_eur_kg)
@@ -459,16 +509,21 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         suelo = {}
         avisos_suelo.append("No hay datos de suelo: no se ha comprobado pH, cal ni drenaje.")
     ph       = None if suelo.get("ph") is None else float(suelo["ph"])
-    ph_txt   = f" (pH {ph:.1f})" if ph is not None else ""
+    ph_txt   = f" (pH {_num(ph)})" if ph is not None else ""
     calizo   = bool(suelo.get("calizo"))
     drenaje  = _drenaje(suelo)
     arcilla  = suelo.get("arcilla_pct")
     co       = suelo.get("carbono_organico_g_kg")
     n_suelo  = suelo.get("nitrogeno_g_kg")
     factor_mo = _factor_materia_organica(co)
+    agua_util = suelo.get("agua_util_pct")
+    factor_agua = _factor_agua_util(agua_util)
+    pendiente = parcela.get("pendiente_media_pct")
+    clase_pendiente = _clase_pendiente(pendiente)
 
     # ---- Rotación actual: mismo método que las leguminosas --------------------
-    riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]))
+    riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]),
+                              factor_agua)
     pen_cereal = min(_penalizacion_clima(riesgos_cereal, series, idx, idx_rec), 0.9)
     rotacion_actual = {
         "cultivos":        parcela.get("rotacion_actual", ["trigo", "cebada", "trigo"]),
@@ -493,12 +548,12 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             )
         elif ph is not None and leg["ph_max"] is not None and ph > leg["ph_max"]:
             motivo_descarte = (
-                f"Tu suelo tiene pH {ph:.1f}, demasiado alcalino; "
+                f"Tu suelo tiene pH {_num(ph)}, demasiado alcalino; "
                 f"{leg['nombre']} necesita pH inferior a {leg['ph_max']}"
             )
         elif ph is not None and leg["ph_min"] is not None and ph < leg["ph_min"]:
             motivo_descarte = (
-                f"Tu suelo tiene pH {ph:.1f}, demasiado ácido; "
+                f"Tu suelo tiene pH {_num(ph)}, demasiado ácido; "
                 f"{leg['nombre']} necesita pH superior a {leg['ph_min']}"
             )
         elif leg["requiere_drenaje"] and drenaje == "encharcable":
@@ -513,7 +568,7 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             continue
 
         # ---- FILTROS 2 y 3: riesgo climático ----------------------------------
-        riesgos = _riesgos(leg, secano)
+        riesgos = _riesgos(leg, secano, factor_agua=factor_agua)
         anios_buenos_40 = _contar_buenos_anios(riesgos, series, idx)
         anios_buenos_15 = _contar_buenos_anios(riesgos, series, idx_rec)
 
@@ -523,6 +578,8 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             penalizacion += _PEN_CALIZA                 # clorosis
         if leg["requiere_drenaje"] and drenaje == "malo":
             penalizacion += _PEN_DRENAJE_MALO           # encharcamiento en años lluviosos
+        if leg["cosecha_a_ras"] and clase_pendiente:
+            penalizacion += _PEN_PENDIENTE[clase_pendiente]  # pérdidas al cosechar
         penalizacion = min(penalizacion, 0.9)
         valor_base = round(leg["valor_base_ref"] * (1.0 - penalizacion) + _PAC_HASTA_70_HA, 1)
 
@@ -536,12 +593,13 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             "anios_buenos_15":      anios_buenos_15,
             "riesgo_principal":     _riesgo_principal(riesgos, series, idx_rec),
             "motivos":              _generar_motivos(leg, riesgos, series, idx_rec, secano,
-                                                     ph, calizo, drenaje, arcilla, co, n_suelo),
+                                                     ph, calizo, drenaje, arcilla, co, n_suelo,
+                                                     agua_util, factor_agua, pendiente, clase_pendiente),
             "datos_que_faltan":     _datos_que_faltan(clave, leg, suelo, drenaje, secano),
             "revisar_con_tecnico":  leg.get("revisar_con_tecnico", ""),
             "factores":             _factores(
                 leg, riesgos, series, idx_rec, secano, ph, calizo, drenaje,
-                suelo.get("textura"),
+                suelo.get("textura"), clase_pendiente, pendiente,
                 valor_base + leg["credito_n_kg_ha"] * precio_n,
                 rotacion_actual["valor_eur_ha_3c"],
             ),
@@ -567,6 +625,7 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         "descartadas":     descartadas,
         "calendario":      _calendario(),
         "avisos":          avisos,
+        "confianza":       _confianza(vegetacion, series, _anios),
     }
 
 
@@ -624,6 +683,8 @@ def _factores(
     calizo: bool,
     drenaje: str,
     textura: str | None,
+    clase_pendiente: str | None,
+    pendiente: float | None,
     valor_total: float,
     valor_actual: float,
 ) -> dict:
@@ -687,14 +748,18 @@ def _factores(
         f["heladas"] = {"nivel": _nivel(k, n), "texto": texto}
 
     # ---- Suelo -------------------------------------------------------------------
-    problemas = []
+    problemas = []   # (texto, gravedad): suman 1 → regular, 2 o más → mal
     if calizo and leg["penaliza_caliza"]:
-        problemas.append("suelo calizo: riesgo de hojas amarillas (clorosis)")
+        problemas.append(("suelo calizo: riesgo de hojas amarillas (clorosis)", 1))
     if leg["requiere_drenaje"] and drenaje == "malo":
-        problemas.append("suelo pesado: se encharca en años lluviosos")
+        problemas.append(("suelo pesado: se encharca en años lluviosos", 1))
+    if leg["cosecha_a_ras"] and clase_pendiente:
+        problemas.append((f"pendiente del {_num(pendiente, 0)} %: cuesta cosecharla a ras de suelo",
+                          2 if clase_pendiente == "fuerte" else 1))
     if problemas:
-        f["suelo"] = {"nivel": "regular" if len(problemas) == 1 else "mal",
-                      "texto": _mayuscula("; ".join(problemas))}
+        gravedad = sum(g for _, g in problemas)
+        f["suelo"] = {"nivel": "regular" if gravedad == 1 else "mal",
+                      "texto": _mayuscula("; ".join(t for t, _ in problemas))}
     elif ph is not None or drenaje != "desconocido":
         partes = []
         if ph is not None:
@@ -721,7 +786,63 @@ def _factores(
 
 
 # ---------------------------------------------------------------------------
-# 6. FRASES Y TEXTOS
+# 6. CONFIANZA (satélite MODIS frente al clima de la comarca)
+# ---------------------------------------------------------------------------
+
+def _correlacion(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    if sxx == 0 or syy == 0:
+        return None
+    return sxy / (sxx * syy) ** 0.5
+
+
+def _confianza(vegetacion: dict | None, series: dict, anios: list[int]) -> dict:
+    """
+    ¿Sigue el verdor de la parcela (NDVI máximo de marzo a mayo, MODIS) a la lluvia
+    de primavera de la comarca (POWER)? Si sí, los riesgos calculados con el clima
+    describen bien la parcela. Correlación de Pearson por campaña.
+    """
+    fuente = "NASA MODIS (NDVI máximo de marzo a mayo) frente a la lluvia de primavera de NASA POWER"
+    campanas = (vegetacion or {}).get("campanas") or []
+    if not campanas:
+        return {"nivel": "sin_dato", "fuente": fuente,
+                "texto": "Todavía no hay datos del satélite (NASA MODIS) para contrastar el clima con tu parcela."}
+
+    lluvia = series.get(S_PRIMAVERA)
+    por_anio = dict(zip(anios, lluvia)) if (anios and lluvia) else {}
+    pares = []
+    for c in campanas:
+        ndvi = c.get("max_ndvi_mar_may", c.get("ndvi_max_mar_may"))
+        ll = por_anio.get(c.get("campana"))
+        if ndvi is not None and ll is not None:
+            pares.append((ll, float(ndvi)))
+
+    n = len(pares)
+    r = _correlacion([a for a, _ in pares], [b for _, b in pares]) if n >= _NDVI_MIN_CAMPANAS else None
+    if r is None:
+        return {"nivel": "sin_dato", "fuente": fuente, "campanas": n,
+                "texto": f"Pocas campañas con datos del satélite ({n}) para contrastar el clima con tu parcela."}
+
+    detalle = {"fuente": fuente, "campanas": n, "correlacion": round(r, 2)}
+    if r >= _CONFIANZA_ALTA:
+        return {"nivel": "alta", **detalle,
+                "texto": f"El satélite (NASA MODIS, {n} campañas) confirma que tu parcela crece menos en las "
+                         "primaveras secas: el clima de la comarca refleja bien lo que pasa en tu tierra."}
+    if r >= _CONFIANZA_MEDIA:
+        return {"nivel": "media", **detalle,
+                "texto": f"El satélite (NASA MODIS, {n} campañas) confirma solo en parte que la lluvia de "
+                         "primavera marca tus cosechas: tómalo como una orientación."}
+    return {"nivel": "baja", **detalle,
+            "texto": f"Según el satélite (NASA MODIS, {n} campañas), la lluvia de primavera de la comarca no "
+                     "explica bien cómo crece tu parcela: contrasta el resultado con tu experiencia."}
+
+
+# ---------------------------------------------------------------------------
+# 7. FRASES Y TEXTOS
 # ---------------------------------------------------------------------------
 
 def _generar_motivos(
@@ -736,6 +857,10 @@ def _generar_motivos(
     arcilla: float | None,
     co: float | None,
     n_suelo: float | None,
+    agua_util: float | None = None,
+    factor_agua: float = 1.0,
+    pendiente: float | None = None,
+    clase_pendiente: str | None = None,
 ) -> list[str]:
     motivos: list[str] = []
     n = len(idx_rec)
@@ -761,9 +886,21 @@ def _generar_motivos(
             motivos.append(frase)
 
     if calizo and leg["penaliza_caliza"]:
-        motivos.append("Suelo calizo" + (f" (pH {ph:.1f})" if ph is not None else "") + ": vigilar clorosis")
+        motivos.append("Suelo calizo" + (f" (pH {_num(ph)})" if ph is not None else "") + ": vigilar clorosis")
     elif ph is not None and not calizo and not leg["penaliza_caliza"]:
-        motivos.append(f"Suelo con pH {ph:.1f}: dentro de su rango")
+        motivos.append(f"Suelo con pH {_num(ph)}: dentro de su rango")
+
+    if secano and agua_util is not None and abs(agua_util - _AGUA_UTIL_REF) >= _AGUA_UTIL_AVISO:
+        if factor_agua < 1:
+            motivos.append(f"Tu suelo guarda bastante agua ({_num(agua_util)} % de agua útil): "
+                           "aguanta mejor las primaveras secas")
+        else:
+            motivos.append(f"Tu suelo guarda poca agua ({_num(agua_util)} % de agua útil): "
+                           "nota antes las primaveras secas")
+
+    if leg["cosecha_a_ras"] and clase_pendiente:
+        motivos.append(f"Pendiente {clase_pendiente} ({_num(pendiente, 0)} %): {leg['nombre'].lower()} "
+                       "se siega a ras de suelo y se pierde grano al cosechar")
 
     if leg["requiere_drenaje"] and drenaje == "malo":
         detalle = f"{arcilla:.0f} % de arcilla" if arcilla is not None else "textura arcillosa"
@@ -771,7 +908,7 @@ def _generar_motivos(
 
     if co is not None and co < _CO_BAJO_G_KG:
         motivos.append(
-            f"Materia orgánica baja ({co:g} g/kg de carbono): la leguminosa ayuda a recuperar el suelo"
+            f"Materia orgánica baja ({_num(co)} g/kg de carbono): la leguminosa ayuda a recuperar el suelo"
         )
 
     frase_n = (
@@ -779,7 +916,7 @@ def _generar_motivos(
         f"menos abono y rinde mejor (ITACyL)"
     )
     if n_suelo is not None and n_suelo < _N_BAJO_G_KG:
-        frase_n += f"; tu suelo tiene poco nitrógeno ({n_suelo:g} g/kg)"
+        frase_n += f"; tu suelo tiene poco nitrógeno ({_num(n_suelo, 2)} g/kg)"
     motivos.append(frase_n)
     return motivos
 

@@ -212,7 +212,8 @@ def suelo_desde_soilgrids(soilgrids: dict) -> tuple[dict | None, list[str]]:
 # ---------------------------------------------------------------------------
 
 def sigpac_desde_recogida(sigpac: dict) -> dict:
-    rec = sigpac.get("bruto", {})
+    # recogida.py lo trae en "bruto"; la vista de datos/servidor.py, en "recinto"
+    rec = sigpac.get("bruto") or sigpac.get("recinto") or {}
     coef = rec.get("coef_regadio") or 0
     claves = ("provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto")
     return {

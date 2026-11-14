@@ -91,3 +91,13 @@ Si no existe: código 404 con `{"error": "No existe esa parcela en el SIGPAC"}`.
 ## Prioridad (v4)
 
 La web ya no pregunta la prioridad: manda siempre `prioridad=ganar`. El ranking es por euros, ya descontando el riesgo de los años malos. La web marca por su cuenta "la más segura" (más años buenos recientes) y "la mejor para tu tierra" (más nitrógeno y factor `suelo` bueno).
+
+## Campos añadidos por el motor (v5, opcionales)
+
+| Campo | Qué es |
+| --- | --- |
+| `confianza` | ¿El clima de la comarca describe bien la parcela? Compara el verdor de la parcela (NDVI máximo de marzo a mayo, **NASA MODIS**) con la lluvia de primavera (**NASA POWER**), campaña a campaña. `{"nivel": "alta" \| "media" \| "baja" \| "sin_dato", "texto": "frase para el agricultor", "campanas": 10, "correlacion": 0.62, "fuente": "..."}`. Sale `sin_dato` mientras MODIS se descarga o si hay menos de 5 campañas |
+| `parcela.pendiente_media_pct` | Pendiente del recinto (SIGPAC). Con ≥ 10 % penaliza lenteja y garbanzo (se siegan a ras de suelo); aparece en el factor `suelo` y en `motivos` |
+| `suelo.agua_util_pct` | Agua útil del suelo (SoilGrids). Ajusta el umbral de sequía de primavera: el suelo que guarda más agua aguanta mejor; aparece en `motivos` |
+
+Llamada con datos reales: `GET /analyze?referencia=47-136-0-0-2-12-2&rotacion=trigo,cebada,trigo&riego=secano`. Devuelve además `sigpac`, `vegetacion`, `lluvia_imerg_mensual_mm`, `pendientes` (fuentes que aún se descargan) y `completo`.

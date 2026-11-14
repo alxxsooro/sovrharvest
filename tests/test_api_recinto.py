@@ -133,3 +133,13 @@ def test_sigpac_que_no_existe_da_404(con_recogida):
 def test_sigpac_sin_recogida_da_503(monkeypatch):
     monkeypatch.setattr(main, "_servidor", None)
     assert client.get("/sigpac", params=PARAMS).status_code == 503
+
+
+def test_analyze_pasa_pendiente_y_vegetacion_al_motor(con_recogida):
+    modis = {"estado": "ok", "campanas": [{"campana": a, "max_ndvi_mar_may": 0.3 + 0.01 * a % 7}
+                                          for a in range(2011, 2015)]}
+    con_recogida(fuentes={"modis": modis})
+    d = client.get("/analyze", params={"referencia": REF}).json()
+    assert d["parcela"]["pendiente_media_pct"] == 3.1
+    assert d["confianza"]["nivel"] == "sin_dato"      # solo 4 campañas: pocas
+    assert "satélite" in d["confianza"]["texto"]
