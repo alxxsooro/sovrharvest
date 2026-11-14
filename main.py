@@ -207,6 +207,29 @@ def sigpac_ejemplo():
 
 
 # ---------------------------------------------------------------------------
+# /zonas — mejor leguminosa en ~35 puntos de cereal de secano de CyL
+# ---------------------------------------------------------------------------
+
+@app.get("/zonas")
+def zonas(recalcular: bool = Query(False)):
+    """Devuelve el mapa precalculado. Si no existe, lo calcula en segundo plano
+    (unos minutos) y mientras tanto responde con el progreso."""
+    try:
+        from datos import zonas as _zonas
+    except ImportError as e:
+        return JSONResponse(status_code=503, content={"error": f"No se puede calcular el mapa: {e}"})
+    res = None if recalcular else _zonas.leer()
+    if res is not None:
+        return res
+    if not _zonas.estado["calculando"]:
+        import threading
+        threading.Thread(target=_zonas.calcular, daemon=True).start()
+    e = _zonas.estado
+    return JSONResponse(status_code=202, content={
+        "estado": "calculando", "hechos": e["hechos"], "total": e["total"], "error": e["error"]})
+
+
+# ---------------------------------------------------------------------------
 # /analyze
 # ---------------------------------------------------------------------------
 

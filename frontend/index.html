@@ -136,6 +136,14 @@
           </div>
         </section>
 
+        <section class="bloque" id="bloque-zonas" aria-labelledby="t-zonas" hidden>
+          <div class="bloque__cabeza">
+            <h2 id="t-zonas">¿Y en el resto de Castilla y León?</h2>
+            <p class="entradilla">La legumbre que más gana en cada zona de cereal, con el clima y el suelo de cada una.</p>
+          </div>
+          <div id="zonas"></div>
+        </section>
+
         <section class="bloque" aria-labelledby="t-primaveras">
           <div class="bloque__cabeza">
             <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
@@ -160,7 +168,7 @@
         </section>
 
         <section class="acciones">
-          <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
+          <button class="btn btn--oscuro" id="boton-imprimir">Descargar informe para mi técnico (PDF)</button>
           <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
         </section>
         <ul class="avisos" id="avisos"></ul>
@@ -169,6 +177,7 @@
 
 
   </main>
+  <article class="informe" id="informe" aria-hidden="true"></article>
 
   <footer class="pie">
     <p>Proyecto para NASA Space Apps Challenge 2026, reto Field Shift.</p>
