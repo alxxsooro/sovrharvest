@@ -15,7 +15,8 @@ Arrancar (desde la raíz del repo):
     pip install -r requirements.txt
     uvicorn main:app --reload
     → abrir http://localhost:8000/ (la web y la API van en el mismo servidor)
-IMERG necesita la variable de entorno EARTHDATA_TOKEN; sin ella sale como error y
+IMERG necesita EARTHDATA_TOKEN: copiad .env.example a .env y poned vuestro token
+(https://urs.earthdata.nasa.gov → Generate Token). Sin él, IMERG sale como error y
 el resto funciona.
 """
 
@@ -34,6 +35,15 @@ from motor.adaptador import desde_recogida
 from motor.engine import run_motor
 
 _RAIZ = pathlib.Path(__file__).parent
+
+# Variables de entorno desde .env (EARTHDATA_TOKEN para IMERG). El .env no se sube
+# a GitHub (está en .gitignore); copiad .env.example a .env y poned vuestro token.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(_RAIZ / ".env")
+except ImportError:
+    pass
+
 _CONTRATO_DIR = _RAIZ / "contrato"
 _EJEMPLO = json.loads((_CONTRATO_DIR / "ejemplo.json").read_text(encoding="utf-8"))
 _AVISO_EJEMPLO = "DATOS DE EJEMPLO inventados para desarrollar. No son datos reales de NASA ni SoilGrids."
