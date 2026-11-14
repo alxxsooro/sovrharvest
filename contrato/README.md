@@ -81,3 +81,13 @@ Si no existe: código 404 con `{"error": "No existe esa parcela en el SIGPAC"}`.
 **Cambio en `/analyze`:** la web ya no pregunta por comprador, ganadero ni maquinaria; no envía `comprador`, `ganado` ni `maquinaria`. El motor (B) no debería descartar cultivos por esas restricciones si no llegan.
 
 `sigpac_ejemplo.json` y `ejemplo_2.json` son **datos inventados** para probar la entrada y la comparación de parcelas.
+
+## Años de cada dato (v4)
+
+- **Lluvia** (`lluvia_primavera_mm`, `lluvia_otono_mm`): 40 años, uno por cada valor de `clima.anios`.
+- **Calor y heladas** (`dias_calor_mayo_30`, `heladas_invierno_menos8`, `heladas_tardias`): **solo desde 2000**. Se mantiene el mismo eje `clima.anios`, y los años anteriores a 2000 van como `null`. El motor (B) tiene que saltarse los `null` al contar años buenos y malos.
+- `clima.resumen.dias_calor_mayo_media_desde_2000` sustituye a la media de 40 años para el calor.
+
+## Prioridad (v4)
+
+La web ya no pregunta la prioridad: manda siempre `prioridad=ganar`. El ranking es por euros, ya descontando el riesgo de los años malos. La web marca por su cuenta "la más segura" (más años buenos recientes) y "la mejor para tu tierra" (más nitrógeno y factor `suelo` bueno).
