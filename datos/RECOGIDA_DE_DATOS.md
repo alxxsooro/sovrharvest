@@ -16,8 +16,25 @@ Por cada recinto: referencia SIGPAC, polígono (GeoJSON), centroide (lat, lon). 
 - **Condición:** solo recintos de uso tierra arable en secano. Si el coeficiente de regadío no es cero, se avisa y se descarta.
 
 ### 2. NASA POWER (temperatura del aire)
-- **Qué:** Tmax y Tmin diarias a 2 m. Opcional: humedad, radiación y evapotranspiración, para el balance hídrico.
-- **Endpoint:** https://power.larc.nasa.gov/api/temporal/daily/point (parámetros: T2M_MAX, T2M_MIN, community=AG, latitude, longitude, start, end, format=JSON).
+- **Qué:** Tmax y Tmin diarias a 2 m, lluvia diaria y variables para el balance hídrico (evapotranspiración, humedad, radiación y viento). Todo incluido, ya no es opcional.
+- **Endpoint:** https://power.larc.nasa.gov/api/temporal/daily/point (parámetros: T2M_MAX, T2M_MIN, PRECTOTCORR, EVPTRNS, RH2M, ALLSKY_SFC_SW_DWN, WS2M, community=AG, latitude, longitude, start, end, format=JSON).
+- **Variables verificadas (2026-11-14, comunidad AG, diario):**
+
+  | Parámetro | Qué es | Unidad |
+  |---|---|---|
+  | `T2M_MAX`, `T2M_MIN` | Temperatura máxima y mínima a 2 m | °C |
+  | `PRECTOTCORR` | Lluvia diaria corregida, desde 1981 | mm/día |
+  | `EVPTRNS` | Evapotranspiración (flujo de energía) | MJ/m²/día |
+  | `RH2M` | Humedad relativa a 2 m | % |
+  | `QV2M` | Humedad específica a 2 m | g/kg |
+  | `ALLSKY_SFC_SW_DWN` | Radiación solar de onda corta incidente | MJ/m²/día |
+  | `WS2M` | Viento a 2 m | m/s |
+  | `PS`, `T2MDEW` | Presión en superficie, punto de rocío | kPa, °C |
+
+- **Evapotranspiración, dos vías:**
+  - `EVPTRNS` viene en energía, no en mm. Para pasar a mm/día, dividir entre 2,45 (calor latente de vaporización).
+  - `PET` no existe en POWER (la API da error). Para la evapotranspiración de referencia (ET0), calcularla con Penman-Monteith FAO-56 a partir de `T2M_MAX`, `T2M_MIN`, `RH2M`, `ALLSKY_SFC_SW_DWN`, `WS2M` y `PS`.
+- **Lluvia:** `PRECTOTCORR` de POWER sirve como serie larga desde 1981 (~50 km). IMERG da más resolución (~10 km) desde 1998.
 - **Ventana:** 1981 hasta el año actual. Sin clave de acceso.
 - **Trampa:** el valor -999 significa dato ausente.
 - **Resolución:** ~50 km. Decirlo en el pitch.
@@ -25,7 +42,9 @@ Por cada recinto: referencia SIGPAC, polígono (GeoJSON), centroide (lat, lon). 
 ### 3. NASA GPM IMERG (lluvia)
 - **Qué:** precipitación diaria acumulada (mm).
 - **Acceso:** GES DISC, requiere cuenta gratuita de Earthdata (por verificar: nombre exacto del producto diario Final y servicio de subconjunto por punto).
-- **Ventana:** 2000 hasta el año actual. Si la descarga diaria es demasiado lenta, usar IMERG mensual para totales de otoño y primavera.
+- **Mensual (decidido):** se usa el producto mensual `GPM_3IMERGM` versión 07 (0,1°, desde 1998, un archivo HDF5 por mes, ej. `3B-MO.MS.MRG.3IMERG.20200101-S000000-E235959.01.V07B.HDF5`; verificado en el catálogo CMR). Se usa para totales de otoño y primavera. Trampa: la variable `precipitation` viene en **mm/hora** (verificado en OPeNDAP), no en mm/mes; para pasar a mm/mes multiplicar por 24 y por los días del mes. El valor ausente es -9999,9.
+- **Diario:** `GPM_3IMERGDF` v07 queda como alternativa, solo si el mensual no basta.
+- **Ventana:** 1998 (el producto) hasta el año actual; en el proyecto, desde 2000.
 - **Resolución:** ~10 km (0,1 grados).
 - **Riesgo:** es la fuente más lenta; probar con un solo año antes de comprometerse a la serie completa.
 
@@ -33,12 +52,31 @@ Por cada recinto: referencia SIGPAC, polígono (GeoJSON), centroide (lat, lon). 
 - **Qué:** NDVI compuesto cada 16 días, producto MOD13Q1, banda 250m_16_days_NDVI. Factor de escala 0,0001; el valor -3000 significa sin dato.
 - **Acceso sencillo:** servicio REST del ORNL DAAC (https://modis.ornl.gov/rst/api/v1/MOD13Q1/subset; por verificar: formato de la respuesta y límite de fechas por petición). Alternativa: AppEEARS con cuenta de Earthdata, que es asíncrono.
 - **Ventana:** 2000 hasta el año actual. Guardar el máximo de NDVI entre marzo y mayo de cada año.
+- **Indicadores por campaña (se calculan a partir de la serie, no vienen de la API):**
+  - **Fecha del pico de NDVI:** fecha del compuesto con el NDVI máximo de la campaña. Precisión de ±16 días, por ser compuestos de 16 días.
+  - **Fecha de arranque de la campaña:** propuesta, por confirmar con el equipo: primer compuesto, desde el 1 de octubre, en que el NDVI sube por encima del 20 % de la amplitud estacional (entre el mínimo y el máximo de la campaña).
+  - **Integral del NDVI de la campaña:** integral trapezoidal del NDVI desde la fecha de arranque hasta el 31 de julio (unidad: NDVI·días). Los huecos (-3000) no se rellenan: se integra entre los valores válidos vecinos y se registra cuántos huecos hubo.
+  - Ventana de campaña propuesta, por confirmar: del 1 de octubre al 31 de julio.
 - **Resolución:** 250 m. Es un índice de zona, no de parcela exacta. Decirlo en el pitch.
 
 ### 5. SoilGrids (suelo)
-- **Qué:** pH (phh2o), arcilla (clay), arena (sand), carbono orgánico (soc), nitrógeno (nitrogen) a 0-5 cm y 5-15 cm.
-- **Endpoint:** https://rest.isric.org/soilgrids/v2.0/properties/query (parámetros: lon, lat, property, depth, value=mean).
-- **Trampas:** el pH viene multiplicado por 10 (78 = 7,8); arcilla y arena en g/kg. El servicio limita las peticiones y a veces cae.
+- **Qué:** pH (phh2o), arcilla (clay), arena (sand), limo (silt), carbono orgánico (soc), nitrógeno (nitrogen), capacidad de intercambio catiónico (cec), densidad aparente (bdod) y retención de agua (wv0033 a capacidad de campo, wv1500 en punto de marchitez; wv0010 también existe).
+- **Profundidades:** la API da tres intervalos: 0-5, 5-15 y 15-30 cm. Se pide 0-30 cm calculando la media ponderada por espesor: (5 × valor 0-5 + 10 × valor 5-15 + 15 × valor 15-30) / 30.
+- **Endpoint:** https://rest.isric.org/soilgrids/v2.0/properties/query (parámetros: lon, lat, property, depth, value=mean). Se pueden pedir varias `property` y varias `depth` en una sola llamada.
+- **Conversión de unidades (verificado con la API, campo `d_factor`):** dividir el valor devuelto entre el factor.
+
+  | Propiedad | Factor | Unidad final |
+  |---|---|---|
+  | `phh2o` | ÷10 (78 = 7,8) | pH |
+  | `clay`, `sand`, `silt` | ÷10 | % (llegan en g/kg) |
+  | `soc` | ÷10 | g/kg (llega en dg/kg) |
+  | `nitrogen` | ÷100 | g/kg (llega en cg/kg) |
+  | `cec` | ÷10 | cmol(c)/kg (llega en mmol(c)/kg) |
+  | `bdod` | ÷100 | kg/dm³ (llega en cg/cm³) |
+  | `wv0033`, `wv1500`, `wv0010` | ÷10 | % de volumen, o 10⁻² cm³/cm³ |
+
+- **Verificación:** las 11 propiedades devolvieron valores en el punto (-4,9, 41,6), incluidas `wv0033` y `wv1500`.
+- **Trampas:** El servicio limita las peticiones y a veces cae.
 - **Resolución:** 250 m, modelado. No da carbonatos. Permitir que el agricultor corrija el valor.
 - **Origen:** ISRIC (Países Bajos), no es de NASA.
 

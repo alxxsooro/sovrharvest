@@ -35,10 +35,10 @@ All agronomic parameters, prices and thresholds live in `modelo/parametros.py` w
 | Source | Use |
 |---|---|
 | SIGPAC (FEGA) | Parcel polygon, area, land use, mean slope, irrigation coefficient (dryland arable only) |
-| NASA POWER | Daily Tmax/Tmin at 2 m (~50 km) |
-| NASA GPM IMERG | Daily precipitation (~10 km), needs a free Earthdata account |
-| NASA MODIS (MOD13Q1) | NDVI every 16 days (250 m), spring maximum per year |
-| SoilGrids (ISRIC, not NASA) | pH, clay, sand, organic carbon, nitrogen at 0-5 and 5-15 cm (250 m, modelled) |
+| NASA POWER | Daily Tmax/Tmin, rainfall (since 1981), evapotranspiration, humidity, radiation and wind (~50 km) |
+| NASA GPM IMERG | Monthly precipitation (~10 km), needs a free Earthdata account |
+| NASA MODIS (MOD13Q1) | NDVI every 16 days (250 m): spring maximum, peak date, campaign start and campaign NDVI integral |
+| SoilGrids (ISRIC, not NASA) | pH, clay, sand, silt, organic carbon, nitrogen, CEC, bulk density, water retention, 0-30 cm (250 m, modelled) |
 | Agronomic literature and public agricultural statistics | Yields, costs, nitrogen credits, subsidies (see `modelo/parametros.py`) |
 
 Planned next steps: SMOS 1 km soil moisture (BEC-CSIC), NASA SMAP, future-climate scenarios (NEX-GDDP-CMIP6), and free parcel selection on a map.
