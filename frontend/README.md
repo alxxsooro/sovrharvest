@@ -1,6 +1,10 @@
 # Interfaz (parte C)
 
-Web estática en HTML, CSS y JavaScript, con Leaflet para el mapa y Chart.js para el gráfico. No hace falta instalar nada.
+Web estática en HTML, CSS y JavaScript, con Leaflet para el mapa. No hace falta instalar nada.
+
+**Qué hace:** buscar la parcela por dirección, pueblo o coordenadas (buscador de OpenStreetMap), o por comunidad y provincia (Castilla y León y Castilla-La Mancha), o con el GPS del móvil; ajustarla arrastrando la chincheta sobre la foto de satélite; preguntar qué se ha sembrado (trigo, cebada, avena, centeno, triticale, girasol, barbecho...); y enseñar el veredicto, la tabla comparativa por factores, las 40 primaveras, el plan campaña a campaña y el resumen de la tierra.
+
+**Precio del abono:** no lo elige el usuario. Sale de `economia.precio_n` del contrato, con su fuente y fecha.
 
 ## Cómo verla en tu ordenador
 
@@ -30,8 +34,8 @@ Con `API_URL` vacío usa los datos de ejemplo y lo avisa con una banda roja.
 | --- | --- |
 | `index.html` | Estructura: parcela y formulario, resumen de suelo y clima, ranking, calendario |
 | `styles.css` | Estilos, también los de impresión (botón "Imprimir informe") |
-| `app.js` | Mapa, llamada a la API o al ejemplo, y pintado de resultados |
-| `config.js` | Dirección de la API y nombre de la app |
+| `app.js` | Mapa y buscador, cuestionario, llamada a la API o al ejemplo, y pintado de resultados |
+| `config.js` | Dirección de la API, nombre de la app y buscador de direcciones |
 
 ## Publicar (GitHub Pages)
 

@@ -5,5 +5,6 @@
 window.CONFIG = {
   API_URL: "",
   NOMBRE_APP: "Rotasat",
-  CAMPANA_INICIAL: 2026 // primera campaña del plan: 2026-27
+  CAMPANA_INICIAL: 2026, // primera campaña del plan: 2026-27
+  GEOCODER: "https://nominatim.openstreetmap.org" // buscador de direcciones (OpenStreetMap, gratis, máx. 1 búsqueda por segundo)
 };
