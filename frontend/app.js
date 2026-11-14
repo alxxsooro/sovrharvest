@@ -1,8 +1,8 @@
-// Rotasat · interfaz (parte C)
+// SovrHarvest · interfaz (parte C)
 // Pantallas: entrar con la referencia SIGPAC → mi parcela (análisis) → comparar con otra parcela.
 // Lee el contrato (../contrato/README.md) desde la API de A/B o desde los datos de ejemplo.
 
-const CFG = Object.assign({ API_URL: "", NOMBRE_APP: "Rotasat", CAMPANA_INICIAL: 2026 }, window.CONFIG || {});
+const CFG = Object.assign({ API_URL: "", NOMBRE_APP: "SovrHarvest", CAMPANA_INICIAL: 2026 }, window.CONFIG || {});
 
 const PROVINCIAS = { 5: "Ávila", 9: "Burgos", 24: "León", 34: "Palencia", 37: "Salamanca", 40: "Segovia", 42: "Soria", 47: "Valladolid", 49: "Zamora" };
 
@@ -46,11 +46,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const refTexto = (r) => [r.provincia, r.municipio, r.agregado, r.zona, r.poligono, r.parcela, r.recinto].join(" · ");
 
 // ---------- sesión (sin contraseña: solo la referencia SIGPAC) ----------
-function guardarParcela(p) { estado.parcela = p; try { localStorage.setItem("rotasat.parcela", JSON.stringify(p)); } catch { /* sin almacenamiento */ } }
-function leerParcela() { try { return JSON.parse(localStorage.getItem("rotasat.parcela") || "null"); } catch { return null; } }
+function guardarParcela(p) { estado.parcela = p; try { localStorage.setItem("sovrharvest.parcela", JSON.stringify(p)); } catch { /* sin almacenamiento */ } }
+function leerParcela() { try { return JSON.parse(localStorage.getItem("sovrharvest.parcela") || "null"); } catch { return null; } }
 function salir() {
   estado.parcela = null; estado.datos = null;
-  try { localStorage.removeItem("rotasat.parcela"); } catch { /* nada */ }
+  try { localStorage.removeItem("sovrharvest.parcela"); } catch { /* nada */ }
   $("#resultados").hidden = true; estado.datos = null;
   location.hash = "#/entrar";
 }
@@ -340,7 +340,8 @@ function leerRotacion() {
 
 async function cargarAnalisis(parcela, r) {
   if (CFG.API_URL) {
-    const q = new URLSearchParams({ lat: parcela.centro.lat, lon: parcela.centro.lon, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
+    const ref = parcela.referencia_texto || ["provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"].map((k) => parcela.referencia[k] ?? 0).join("-");
+    const q = new URLSearchParams({ referencia: ref, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
     const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
     if (!resp.ok) throw new Error(`el servidor respondió ${resp.status}`);
     return resp.json();

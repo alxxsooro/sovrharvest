@@ -14,6 +14,7 @@ Usa por dentro la recogida de Persona A (datos/servidor.py y datos/recogida.py):
 Arrancar (desde la raíz del repo):
     pip install -r requirements.txt
     uvicorn main:app --reload
+    → abrir http://localhost:8000/ (la web y la API van en el mismo servidor)
 IMERG necesita la variable de entorno EARTHDATA_TOKEN; sin ella sale como error y
 el resto funciona.
 """
@@ -26,7 +27,8 @@ from concurrent.futures import wait
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from motor.adaptador import desde_recogida
 from motor.engine import run_motor
@@ -212,3 +214,17 @@ def analyze(
 @app.get("/health")
 def health():
     return {"status": "ok", "recogida_disponible": _servidor is not None}
+
+
+# ---------------------------------------------------------------------------
+# Web (parte C): el mismo servidor la sirve en http://localhost:8000/
+# La web lee los ejemplos con rutas ../contrato/, por eso se sirven las dos carpetas.
+# ---------------------------------------------------------------------------
+
+@app.get("/", include_in_schema=False)
+def inicio():
+    return RedirectResponse("/frontend/")
+
+
+app.mount("/frontend", StaticFiles(directory=_RAIZ / "frontend", html=True), name="frontend")
+app.mount("/contrato", StaticFiles(directory=_CONTRATO_DIR), name="contrato")

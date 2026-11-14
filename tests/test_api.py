@@ -50,3 +50,11 @@ def test_analyze_devuelve_factores():
     for item in d["ranking"]:
         assert {"sequia", "calor", "heladas", "suelo", "dinero"} == set(item["factores"])
     assert all(x["factor"] == "suelo" for x in d["descartadas"])
+
+
+def test_sirve_la_web():
+    r = client.get("/", follow_redirects=True)
+    assert r.status_code == 200
+    assert "SovrHarvest" in r.text
+    assert client.get("/frontend/config.js").status_code == 200
+    assert client.get("/contrato/ejemplo.json").json()["parcela"]
