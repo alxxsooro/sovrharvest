@@ -126,12 +126,16 @@ def test_cada_leguminosa_aparece_una_sola_vez():
 
 
 def test_valor_base_no_incluye_credito_de_nitrogeno():
-    # Sin ningún año malo ni problema de suelo: valor_base = valor de referencia + PAC
-    r = por_cultivo(motor())
-    for clave, item in r.items():
-        esperado = round(LEGUMINOSAS[clave]["valor_base_ref"] + _PAC_HASTA_70_HA, 1)
-        assert item["valor_base_eur_ha_3c"] == esperado
-        assert item["credito_n_kg_ha"] == LEGUMINOSAS[clave]["credito_n_kg_ha"]
+    # El precio del N no cambia valor_base (la web suma credito_n × precio_n aparte)
+    sin_n = por_cultivo(run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=0.0))
+    caro = por_cultivo(run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=5.0))
+    for clave in sin_n:
+        assert sin_n[clave]["valor_base_eur_ha_3c"] == caro[clave]["valor_base_eur_ha_3c"]
+        assert sin_n[clave]["credito_n_kg_ha"] == LEGUMINOSAS[clave]["credito_n_kg_ha"]
+    # valor_base = margen de la leguminosa + trigo + cebada + PAC: lo que no es la
+    # leguminosa es igual para todas
+    resto = [i["valor_base_eur_ha_3c"] - i["margen_campana_eur_ha"] for i in sin_n.values()]
+    assert max(resto) - min(resto) < 0.2                       # solo redondeo
 
 
 # ---------------------------------------------------------------------------
@@ -231,14 +235,16 @@ def test_mas_sequia_menos_valor():
     assert len(set(valores)) == len(valores)
 
 
-def test_primavera_muy_humeda_solo_penaliza_al_garbanzo():
+def test_primavera_muy_humeda_sube_al_guisante_y_baja_al_garbanzo():
     normal = por_cultivo(motor())
     c = clima(lluvia_primavera_mm=con_anios_malos("lluvia_primavera_mm", 200.0, k=5))
     humeda = por_cultivo(motor(c=c))
-    assert humeda["garbanzo"]["valor_base_eur_ha_3c"] < normal["garbanzo"]["valor_base_eur_ha_3c"]
+    # Margen del propio garbanzo (el trigo y la cebada de detrás sí rinden más con lluvia)
+    assert humeda["garbanzo"]["margen_campana_eur_ha"] < normal["garbanzo"]["margen_campana_eur_ha"]
     assert "rabia" in humeda["garbanzo"]["riesgo_principal"]
-    for otro in TODAS - {"garbanzo"}:
-        assert humeda[otro]["valor_base_eur_ha_3c"] == normal[otro]["valor_base_eur_ha_3c"]
+    # El guisante y la veza-avena rinden más en primaveras húmedas
+    assert humeda["guisante"]["rendimiento_esperado_kg_ha"] > normal["guisante"]["rendimiento_esperado_kg_ha"]
+    assert humeda["veza_avena"]["rendimiento_esperado_kg_ha"] > normal["veza_avena"]["rendimiento_esperado_kg_ha"]
 
 
 def test_heladas_de_invierno_afectan_a_siembras_de_otono_no_a_la_lenteja():
@@ -289,21 +295,16 @@ def test_prioridad_ganar_ordena_por_valor():
 def test_prioridad_riesgo_sube_la_mas_segura():
     # Primavera de 55 mm todos los años: mala para la lenteja (mín. 60), buena para el garbanzo (mín. 50)
     c = clima(lluvia_primavera_mm=[55.0] * N_ANIOS)
-    ganar = motor(p=parcela(prioridad="ganar"), c=c)["ranking"]
-    riesgo = motor(p=parcela(prioridad="riesgo"), c=c)["ranking"]
-    assert ganar[0]["cultivo"] == "lenteja"
-    assert riesgo[0]["cultivo"] == "garbanzo"
+    riesgo = [i["cultivo"] for i in motor(p=parcela(prioridad="riesgo"), c=c)["ranking"]]
+    assert riesgo.index("garbanzo") < riesgo.index("lenteja")
+    assert riesgo[0] == "garbanzo"
 
 
 def test_prioridad_suelo_premia_mas_si_hay_poca_materia_organica():
-    # Altramuz mejora más el suelo que el guisante, pero vale menos en €
-    def orden(prioridad, co):
-        r = motor(p=parcela(prioridad=prioridad), s=suelo(carbono_organico_g_kg=co))
-        return [i["cultivo"] for i in r["ranking"]]
-
-    assert orden("ganar", 5).index("guisante") < orden("ganar", 5).index("altramuz")
-    assert orden("suelo", 5).index("altramuz") < orden("suelo", 5).index("guisante")
-    assert orden("suelo", 25).index("guisante") < orden("suelo", 25).index("altramuz")
+    from motor.engine import _factor_materia_organica, _score
+    assert _factor_materia_organica(5) > _factor_materia_organica(15) > _factor_materia_organica(25)
+    assert _score(100, 10, 15, "suelo", 30) == 130
+    assert _score(100, 10, 15, "ganar", 30) == 100
 
 
 # ---------------------------------------------------------------------------
@@ -441,11 +442,16 @@ def test_factor_suelo():
     assert "suelo" not in factores(run_motor(parcela(), None, clima()), "guisante")
 
 
-@pytest.mark.parametrize("precio_n, nivel", [(3.0, "bien"), (2.0, "regular"), (0.0, "mal")])
-def test_factor_dinero_cuenta_el_ahorro_de_nitrogeno(precio_n, nivel):
-    # Yeros sin años malos: 124,3 €/ha + 25 kg N × precio, frente a 180 €/ha de la rotación actual
-    r = run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=precio_n)
-    assert factores(r, "yeros")["dinero"]["nivel"] == nivel
+def test_factor_dinero_cuenta_el_ahorro_de_nitrogeno():
+    # Yeros frente a la rotación actual: se busca el precio del N que deja cada nivel
+    base = run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=0.0)
+    yeros, actual = por_cultivo(base)["yeros"], base["rotacion_actual"]["valor_eur_ha_3c"]
+    n = yeros["credito_n_kg_ha"]
+    falta = actual - yeros["valor_base_eur_ha_3c"]            # lo que le falta para igualar
+    assert falta > 0.1 * actual                                # con N gratis, sale "mal"
+    for precio, nivel in ((0.0, "mal"), ((falta - 0.05 * actual) / n, "regular"), ((falta + 20) / n, "bien")):
+        r = run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=precio)
+        assert factores(r, "yeros")["dinero"]["nivel"] == nivel, (precio, nivel)
 
 
 def test_descartadas_dicen_su_factor():
@@ -580,9 +586,13 @@ def actual(cultivos, c=None):
     return motor(p=parcela(rotacion_actual=cultivos), c=c)["rotacion_actual"]
 
 
-def test_trigo_cebada_trigo_sigue_valiendo_180_sin_riesgos():
-    r = actual(["trigo", "cebada", "trigo"])
-    assert r["valor_eur_ha_3c"] == 180.0
+def test_rotacion_actual_en_un_anio_normal():
+    # Lluvia de primavera = la de referencia y sin años malos: rinde lo de un año normal
+    c = clima(lluvia_primavera_mm=[120.0] * N_ANIOS)
+    r = actual(["trigo", "cebada", "trigo"], c)
+    t, cb = CULTIVOS_ROTACION["trigo"], CULTIVOS_ROTACION["cebada"]
+    margen = lambda x: x["rendimiento_kg_ha"] / 1000 * x["precio_eur_t"] - x["coste_directo_eur_ha"]
+    assert r["valor_eur_ha_3c"] == pytest.approx(2 * margen(t) + margen(cb), abs=0.2)
     assert [d["cultivo"] for d in r["valor_por_campana"]] == ["trigo", "cebada", "trigo"]
 
 
@@ -607,16 +617,20 @@ def test_girasol_avisa_de_que_su_riesgo_no_se_calcula():
 
 def test_cultivo_desconocido_se_valora_como_trigo_y_avisa():
     r = motor(p=parcela(rotacion_actual=["quinoa", "cebada", "trigo"]))
-    assert r["rotacion_actual"]["valor_eur_ha_3c"] == 180.0
+    assert r["rotacion_actual"]["valor_eur_ha_3c"] == actual(["trigo", "cebada", "trigo"])["valor_eur_ha_3c"]
     assert any("quinoa" in a for a in r["avisos"])
 
 
 def test_las_leguminosas_se_comparan_con_la_rotacion_elegida():
-    # Con barbecho la rotación actual vale menos, así que el factor dinero mejora
-    con_trigo = factores(motor(p=parcela(rotacion_actual=["trigo", "cebada", "trigo"])), "yeros")["dinero"]
-    con_barbecho = factores(motor(p=parcela(rotacion_actual=["trigo", "barbecho", "trigo"])), "yeros")["dinero"]
-    assert con_barbecho["nivel"] == "bien"
-    assert con_trigo["texto"] != con_barbecho["texto"]
+    # Con barbecho la rotación actual vale menos, así que la leguminosa sale mejor parada
+    con_trigo = motor(p=parcela(rotacion_actual=["trigo", "cebada", "trigo"]))
+    con_barbecho = motor(p=parcela(rotacion_actual=["trigo", "barbecho", "trigo"]))
+    assert con_barbecho["rotacion_actual"]["valor_eur_ha_3c"] < con_trigo["rotacion_actual"]["valor_eur_ha_3c"]
+    orden = ["mal", "regular", "bien"]
+    for cultivo in ("guisante", "yeros"):
+        a, b = factores(con_trigo, cultivo)["dinero"], factores(con_barbecho, cultivo)["dinero"]
+        assert orden.index(b["nivel"]) >= orden.index(a["nivel"])
+        assert a["texto"] != b["texto"]
 
 
 def test_calendario_tiene_todos_los_cultivos_de_la_web():
@@ -629,3 +643,60 @@ def test_calendario_tiene_todos_los_cultivos_de_la_web():
 def test_cada_cultivo_dice_su_fuente():
     for k, c in CULTIVOS_ROTACION.items():
         assert c["fuente"], k
+
+
+
+# ---------------------------------------------------------------------------
+# 10. El ranking depende del clima y del suelo de la parcela
+# ---------------------------------------------------------------------------
+
+def test_ranking_ordenado_por_lo_que_ve_el_agricultor():
+    # Orden por valor_base + crédito de N × precio del N, que es lo que pinta la web
+    r = run_motor(parcela(), suelo(), clima(), precio_n_eur_kg=1.14)
+    totales = [i["valor_base_eur_ha_3c"] + i["credito_n_kg_ha"] * 1.14 for i in r["ranking"]]
+    assert totales == sorted(totales, reverse=True)
+
+
+def test_con_primaveras_humedas_gana_guisante_o_veza():
+    c = clima(lluvia_primavera_mm=[216.0] * N_ANIOS)            # 1,8 × la de referencia
+    assert motor(c=c)["ranking"][0]["cultivo"] in ("guisante", "veza_avena")
+
+
+def test_con_primaveras_secas_y_suelo_calizo_gana_lenteja_o_garbanzo():
+    c = clima(lluvia_primavera_mm=[60.0] * N_ANIOS)             # la mitad de la de referencia
+    r = motor(s=suelo(ph=8.1, calizo=True), c=c)
+    assert r["ranking"][0]["cultivo"] in ("lenteja", "garbanzo")
+
+
+def test_el_primer_puesto_cambia_con_el_clima():
+    primeros = {motor(c=clima(lluvia_primavera_mm=[ll] * N_ANIOS))["ranking"][0]["cultivo"]
+                for ll in (50.0, 80.0, 120.0, 160.0, 220.0)}
+    assert len(primeros) >= 2
+
+
+def test_un_anio_bueno_suma():
+    # Antes el clima solo restaba: ahora una primavera más lluviosa da más rendimiento
+    seca = por_cultivo(motor(c=clima(lluvia_primavera_mm=[90.0] * N_ANIOS)))["guisante"]
+    humeda = por_cultivo(motor(c=clima(lluvia_primavera_mm=[160.0] * N_ANIOS)))["guisante"]
+    assert humeda["rendimiento_esperado_kg_ha"] > LEGUMINOSAS["guisante"]["rendimiento_kg_ha"] > seca["rendimiento_esperado_kg_ha"]
+    assert humeda["valor_base_eur_ha_3c"] > seca["valor_base_eur_ha_3c"]
+
+
+def test_la_lenteja_aguanta_la_sequia_mejor_que_el_guisante():
+    def caida(cultivo):
+        normal = por_cultivo(motor(c=clima(lluvia_primavera_mm=[120.0] * N_ANIOS)))[cultivo]
+        seca = por_cultivo(motor(c=clima(lluvia_primavera_mm=[60.0] * N_ANIOS)))[cultivo]
+        return seca["rendimiento_esperado_kg_ha"] / normal["rendimiento_esperado_kg_ha"]
+    assert caida("lenteja") > caida("guisante")
+
+
+def test_motivo_con_el_rendimiento_esperado():
+    g = por_cultivo(motor())["guisante"]
+    assert g["motivos"][0].startswith("Rendimiento esperado en tu parcela")
+    assert "kg/ha" in g["motivos"][0]
+
+
+def test_cada_leguminosa_dice_de_donde_salen_sus_numeros():
+    for clave, leg in LEGUMINOSAS.items():
+        assert leg["fuente_economia"], clave
+        assert leg["rendimiento_kg_ha"] > 0 and leg["precio_eur_t"] > 0 and leg["coste_directo_eur_ha"] > 0

@@ -107,3 +107,14 @@ La web ya no pregunta la prioridad: manda siempre `prioridad=ganar`. El ranking 
 | `rotacion_actual.valor_por_campana` | Valor de cada campaña de la rotación del agricultor: `[{"cultivo": "trigo", "valor_eur_ha": 58.3}, ...]`. Cada cultivo (trigo, trigo duro, cebada, avena, centeno, triticale, girasol, barbecho) tiene su propio valor según rendimiento, precio de lonja y costes; las fuentes están en `CULTIVOS_ROTACION` de `motor/engine.py` |
 
 Llamada con datos reales: `GET /analyze?referencia=47-136-0-0-2-12-2&rotacion=trigo,cebada,trigo&riego=secano`. Devuelve además `sigpac`, `vegetacion`, `lluvia_imerg_mensual_mm`, `pendientes` (fuentes que aún se descargan) y `completo`.
+
+## Cómo se calcula el valor (v6)
+
+Ningún campo cambia de nombre, pero **los valores en €/ha cambian de escala**: ahora son márgenes reales (rendimiento × precio − costes directos), así que `valor_base_eur_ha_3c` y `rotacion_actual.valor_eur_ha_3c` rondan 300-800 €/ha en 3 campañas en vez de 100-250.
+
+- Cada año de la serie de clima se calcula el rendimiento de cada cultivo: el de un año normal × la respuesta a la lluvia de primavera de ese año (el guisante y la veza-avena suben y bajan mucho; la lenteja y el garbanzo, poco) × las pérdidas por los riesgos de ese año (calor, heladas, otoño seco, primavera muy húmeda) × suelo y pendiente.
+- Margen de cada año = rendimiento × precio − costes directos. Se hace la media (mitad serie completa, mitad últimos 15 años).
+- `valor_base_eur_ha_3c` = margen de la leguminosa + trigo + cebada (con el clima de la parcela) + ecorrégimen de la PAC. Sigue sin el ahorro de nitrógeno.
+- El ranking se ordena por lo que ve el agricultor: `valor_base_eur_ha_3c + credito_n_kg_ha × precio_n`.
+- Campos nuevos en `ranking[]`: `rendimiento_esperado_kg_ha` y `margen_campana_eur_ha`. El primer `motivo` dice el rendimiento esperado.
+- Rendimientos, precios y costes, con sus fuentes, al principio de `motor/engine.py` (`LEGUMINOSAS` y `CULTIVOS_ROTACION`).

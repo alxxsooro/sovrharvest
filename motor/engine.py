@@ -106,9 +106,8 @@ _DINERO_REGULAR = 0.10  # hasta un 10 % menos que la rotación actual → regula
 # Precio del N si la API no lo pasa (urea 46 %, Plataforma Tierra, oct. 2026)
 _PRECIO_N_DEFECTO_EUR_KG = 1.14
 
-# Rotación de cereal de referencia (trigo-cebada-trigo).
-# valor_ref: valor en 3 campañas en un año sin incidencias (media provincial
-# CyL, ESYRCE). No cobra el ecorrégimen de rotación con mejorantes.
+# Riesgos del cereal de referencia (los usan todos los cereales de invierno).
+# valor_ref ya no se usa: el valor sale de CULTIVOS_ROTACION (margen año a año).
 # El umbral de sequía lo da Persona A en clima.umbral_primavera_seca_mm.
 CEREAL: dict = {
     "valor_ref": 180,
@@ -130,10 +129,10 @@ CEREAL: dict = {
 # Cultivos de la rotación actual (los que deja elegir la web)
 # ---------------------------------------------------------------------------
 # Margen por campaña = rendimiento × precio − costes directos (sin arrendamiento ni
-# coste de oportunidad, que no cambian con el cultivo). Luego se escala para que
-# trigo-cebada-trigo valga CEREAL["valor_ref"] (180 €/ha en 3 campañas), que es la
-# escala en la que están los valores de las leguminosas. Así lo que cuenta de las
-# fuentes es la diferencia ENTRE cultivos, no el nivel absoluto.
+# coste de oportunidad, que no cambian con el cultivo). Es el mismo cálculo que el de
+# las leguminosas, así que todo está en la misma escala (€/ha).
+# Los rendimientos son los de un año normal (lluvia de primavera = _LLUVIA_REF_MM);
+# cada año de la serie de clima se ajusta con _factor_lluvia y los riesgos del año.
 #
 # Fuentes:
 #  [R] Rendimientos: Junta de Castilla y León, previsión de cosecha de julio de 2025
@@ -156,24 +155,30 @@ _SIN_RENTA = 1 - 0.1734 - 0.0245      # costes directos = total sin arrendamient
 
 CULTIVOS_ROTACION: dict[str, dict] = {
     "trigo":      {"nombre": "Trigo blando", "invierno": True,
+                   "sens_lluvia": 0.6, "factor_max": 1.3,
                    "rendimiento_kg_ha": 4550 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 229,
                    "coste_directo_eur_ha": 894.86 * _SIN_RENTA, "fuente": "[R] [P] [C]"},
     "trigo_duro": {"nombre": "Trigo duro", "invierno": True,
+                   "sens_lluvia": 0.6, "factor_max": 1.3,
                    "rendimiento_kg_ha": 4550 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 229,
                    "coste_directo_eur_ha": 894.86 * _SIN_RENTA,
                    "fuente": "estimación: sin cotización en CyL, como el trigo blando"},
     "cebada":     {"nombre": "Cebada", "invierno": True,
+                   "sens_lluvia": 0.6, "factor_max": 1.3,
                    "rendimiento_kg_ha": 4770 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 221,
                    "coste_directo_eur_ha": 950.86 * _SIN_RENTA, "fuente": "[R] [P] [C]"},
     "avena":      {"nombre": "Avena", "invierno": True,
+                   "sens_lluvia": 0.6, "factor_max": 1.3,
                    "rendimiento_kg_ha": 3460 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 199,
                    "coste_directo_eur_ha": 0.85 * 950.86 * _SIN_RENTA,
                    "fuente": "[R] [P]; coste estimado (85 % del de la cebada)"},
     "centeno":    {"nombre": "Centeno", "invierno": True,
+                   "sens_lluvia": 0.5, "factor_max": 1.3,
                    "rendimiento_kg_ha": 2900 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 202,
                    "coste_directo_eur_ha": 0.75 * 950.86 * _SIN_RENTA,
                    "fuente": "[R] [P]; coste estimado (75 % del de la cebada)"},
     "triticale":  {"nombre": "Triticale", "invierno": True,
+                   "sens_lluvia": 0.6, "factor_max": 1.3,
                    "rendimiento_kg_ha": 3700 * _FACTOR_ANIO_NORMAL, "precio_eur_t": 216,
                    "coste_directo_eur_ha": 0.90 * 894.86 * _SIN_RENTA,
                    "fuente": "[R] [P]; coste estimado (90 % del del trigo)"},
@@ -187,38 +192,38 @@ CULTIVOS_ROTACION: dict[str, dict] = {
 }
 
 
-def _margen(c: dict) -> float:
-    return c["rendimiento_kg_ha"] / 1000 * c["precio_eur_t"] - c["coste_directo_eur_ha"]
+def _margen(c: dict, rendimiento: float | None = None) -> float:
+    """Margen por campaña (€/ha) con el rendimiento dado o el de un año normal."""
+    r = c["rendimiento_kg_ha"] if rendimiento is None else rendimiento
+    return r / 1000 * c["precio_eur_t"] - c["coste_directo_eur_ha"]
 
 
-# Escala: trigo-cebada-trigo = CEREAL["valor_ref"]
-_ESCALA_ROTACION = CEREAL["valor_ref"] / (
-    2 * _margen(CULTIVOS_ROTACION["trigo"]) + _margen(CULTIVOS_ROTACION["cebada"]))
 for _c in CULTIVOS_ROTACION.values():
-    _c["valor_campana_eur_ha"] = round(_margen(_c) * _ESCALA_ROTACION, 1)
+    _c["valor_campana_eur_ha"] = round(_margen(_c), 1)   # año normal, solo informativo
 
 
-def _valor_rotacion_actual(cultivos: list[str], pen_cereal: float) -> tuple[float, list[dict], list[str]]:
-    """
-    Valor de la rotación del agricultor en 3 campañas. A los cereales de invierno se
-    les descuenta el riesgo climático (el mismo que a las leguminosas); el girasol
-    (de verano) y el barbecho no se penalizan.
-    """
-    avisos, detalle, total = [], [], 0.0
-    for clave in cultivos:
-        c = CULTIVOS_ROTACION.get(clave)
-        if c is None:
-            avisos.append(f"No tenemos datos de '{clave}' en la rotación actual: se ha valorado como trigo.")
-            clave, c = "trigo", CULTIVOS_ROTACION["trigo"]
-        v = _margen(c) * _ESCALA_ROTACION          # sin redondear: se redondea el total
-        if c["invierno"] and v > 0:
-            v *= (1.0 - pen_cereal)
-        detalle.append({"cultivo": clave, "valor_eur_ha": round(v, 1)})
-        total += v
-    if "girasol" in cultivos:
-        avisos.append("El riesgo del girasol (calor y sequía de verano) todavía no se calcula.")
-    return round(total, 1), detalle, avisos
-
+# ---------------------------------------------------------------------------
+# Economía de las leguminosas (margen por campaña, igual que los cereales)
+# ---------------------------------------------------------------------------
+#  [LR] Rendimientos de secano: ESYRCE (MAPA), media nacional de secano 2023-2024
+#       (lenteja 626/663, garbanzo 835/865 kg/ha; yeros 589 kg/ha en 2024).
+#       Guisante: 1.742 kg/ha en secano (TFM, Universidad Politécnica de Madrid).
+#  [LP] Precios: Lonja de Salamanca, 3-nov-2026 (garbanzo pedrosillano 750 €/t);
+#       Lonja de Albacete, 15-oct-2026 (lenteja pardina y castellana 480 €/t; la
+#       lenteja de La Armuña IGP cotiza a 1.100 €/t en Salamanca, pero no es la de
+#       toda CyL); Lonja de Toledo, 5-nov-2026 (guisante 260, yeros 187 €/t; sin
+#       cotización en CyL); Lonja de León, 11-nov-2026 ("forraje" 135 €/t, para la
+#       veza-avena).
+#  [LC] Costes directos del garbanzo de secano: 557 €/ha (MAPA, costes de
+#       producción del garbanzo 2021-22, Andalucía).
+# Estimación (sin fuente): costes de guisante, lenteja, yeros, altramuz y
+# veza-avena (semilla + herbicida + labores; la veza-avena con siega y empacado);
+# rendimiento y precio del altramuz; rendimiento de la veza-avena en heno.
+#
+# Respuesta a la lluvia de primavera (sens_lluvia, factor_max): el guisante y la
+# veza-avena suben mucho con una primavera húmeda y caen mucho con una seca; la
+# lenteja y el garbanzo aguantan la sequía pero apenas suben. Estimación.
+# Las "pen_" son la pérdida de rendimiento en un año malo de cada riesgo.
 
 LEGUMINOSAS: dict[str, dict] = {
     "guisante": {
@@ -238,7 +243,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "heladas_tardias_max": 16,     # ver nota _HELADAS_TARDIAS
         "lluvia_otono_min_mm": 60,     # < 60 mm → mala nascencia (estimación)
         "heladas_invierno_max": 7,     # > 7 días < −8 °C (estimación)
-        # penalizaciones sobre valor base (fracción de años malos × peso)
+        # pérdida de rendimiento en un año malo de cada riesgo
         "pen_sequia":  0.30,
         "pen_calor":   0.15,
         "pen_helada":  0.20,
@@ -246,7 +251,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_nascencia": 0.10,
         "pen_helada_invierno": 0.15,
         # economía
-        "valor_base_ref": 120,         # €/ha en 3 campañas, sin crédito N ni PAC
+        "rendimiento_kg_ha": 1742,      # año normal de secano
+        "precio_eur_t": 260,
+        "coste_directo_eur_ha": 300,
+        "sens_lluvia": 1.0, "factor_max": 1.6,
+        "fuente_economia": "[LR] [LP]; coste estimado",
         "credito_n_kg_ha": 40,         # kg N/ha que fija para el cereal siguiente
         "rotacion": ["guisante", "trigo", "cebada"],
         # bonus si prioridad = suelo (mejorar materia orgánica)
@@ -274,7 +283,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_humedad": 0.00,
         "pen_nascencia": 0.00,
         "pen_helada_invierno": 0.00,
-        "valor_base_ref": 150,
+        "rendimiento_kg_ha": 645,      # año normal de secano
+        "precio_eur_t": 480,
+        "coste_directo_eur_ha": 330,
+        "sens_lluvia": 0.35, "factor_max": 1.2,
+        "fuente_economia": "[LR] [LP]; coste estimado",
         "credito_n_kg_ha": 35,
         "rotacion": ["lenteja", "trigo", "cebada"],
         "mejora_suelo_bonus": 10,
@@ -301,7 +314,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_humedad": 0.30,
         "pen_nascencia": 0.00,
         "pen_helada_invierno": 0.00,
-        "valor_base_ref": 95,
+        "rendimiento_kg_ha": 850,      # año normal de secano
+        "precio_eur_t": 750,
+        "coste_directo_eur_ha": 557,
+        "sens_lluvia": 0.35, "factor_max": 1.2,
+        "fuente_economia": "[LR] [LP] [LC]",
         "credito_n_kg_ha": 30,
         "rotacion": ["garbanzo", "trigo", "cebada"],
         "mejora_suelo_bonus": 8,
@@ -328,7 +345,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_humedad": 0.00,
         "pen_nascencia": 0.10,
         "pen_helada_invierno": 0.05,
-        "valor_base_ref": 80,
+        "rendimiento_kg_ha": 589,      # año normal de secano
+        "precio_eur_t": 187,
+        "coste_directo_eur_ha": 220,
+        "sens_lluvia": 0.6, "factor_max": 1.4,
+        "fuente_economia": "[LR] [LP]; coste estimado",
         "credito_n_kg_ha": 25,
         "rotacion": ["yeros", "trigo", "cebada"],
         "mejora_suelo_bonus": 20,
@@ -355,7 +376,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_humedad": 0.00,
         "pen_nascencia": 0.10,
         "pen_helada_invierno": 0.20,
-        "valor_base_ref": 110,
+        "rendimiento_kg_ha": 800,      # año normal de secano
+        "precio_eur_t": 300,
+        "coste_directo_eur_ha": 300,
+        "sens_lluvia": 0.7, "factor_max": 1.4,
+        "fuente_economia": "estimación: sin datos de rendimiento, precio ni coste",
         "credito_n_kg_ha": 50,
         "rotacion": ["altramuz", "trigo", "cebada"],
         "mejora_suelo_bonus": 25,
@@ -382,7 +407,11 @@ LEGUMINOSAS: dict[str, dict] = {
         "pen_humedad": 0.00,
         "pen_nascencia": 0.10,
         "pen_helada_invierno": 0.05,
-        "valor_base_ref": 90,
+        "rendimiento_kg_ha": 3500,      # año normal de secano
+        "precio_eur_t": 135,
+        "coste_directo_eur_ha": 380,     # semilla ~90 + labores ~120 + siega, hilerado y empacado ~170 (estimación)
+        "sens_lluvia": 1.0, "factor_max": 1.6,
+        "fuente_economia": "[LP]; rendimiento y coste estimados (heno)",
         "credito_n_kg_ha": 30,
         "rotacion": ["veza_avena", "trigo", "cebada"],
         "mejora_suelo_bonus": 30,
@@ -543,6 +572,81 @@ def _contar_buenos_anios(riesgos: list[dict], series: dict, idx: list[int]) -> i
     return buenos
 
 
+# Lluvia de primavera de un año "normal": mediana de NASA POWER en Tierra de Campos
+# (Valladolid), 1982-2025 = 120 mm. Fija para toda CyL: así las zonas más lluviosas
+# (norte de Burgos, León) rinden más que las secas, que es lo que tiene que salir.
+_LLUVIA_REF_MM    = 120.0
+_FACTOR_LLUVIA_MIN = 0.3
+
+
+def _factor_lluvia(lluvia: float, c: dict, factor_agua: float) -> float:
+    """
+    Cuánto rinde el cultivo ese año respecto a un año normal según la lluvia de
+    primavera. Un suelo que guarda más agua (factor_agua < 1) rinde como si
+    hubiera llovido más.
+    """
+    relativa = (lluvia / factor_agua) / _LLUVIA_REF_MM
+    f = 1.0 + c["sens_lluvia"] * (relativa - 1.0)
+    return max(_FACTOR_LLUVIA_MIN, min(c["factor_max"], f))
+
+
+def _rendimientos_anuales(c: dict, riesgos: list[dict], series: dict, idx: list[int],
+                          secano: bool, factor_agua: float, factor_suelo: float) -> list[float | None]:
+    """
+    Rendimiento (kg/ha) de cada año de idx: rendimiento normal × lluvia de primavera ×
+    pérdidas por los riesgos que se dieron ese año (calor, heladas, otoño seco,
+    primavera muy húmeda) × suelo. None si ese año no hay lluvia (secano).
+    """
+    lluvia = series.get(S_PRIMAVERA)
+    # La sequía de primavera ya está en el factor de lluvia: no se cuenta dos veces
+    eventos = [r for r in riesgos if not (r["serie"] == S_PRIMAVERA and r["tipo"] == "min")]
+    # Un año sin dato de un riesgo (null) no es ni bueno ni malo: se le aplica la
+    # pérdida media de ese riesgo en los años que sí tienen dato
+    frecuencia = {}
+    for r in eventos:
+        con = _con_dato(r, series, idx)
+        frecuencia[id(r)] = _contar_malos(r, series, con) / len(con) if con else 0.0
+    out: list[float | None] = []
+    for i in idx:
+        if secano:
+            if lluvia is None or lluvia[i] is None:
+                out.append(None)
+                continue
+            f = _factor_lluvia(lluvia[i], c, factor_agua)
+        else:
+            f = 1.0
+        for r in eventos:
+            s = series.get(r["serie"])
+            if s is None:
+                continue
+            if s[i] is None:
+                f *= (1.0 - r["pen"] * frecuencia[id(r)])
+            elif _es_malo(s[i], r):
+                f *= (1.0 - r["pen"])
+        out.append(c["rendimiento_kg_ha"] * f * factor_suelo)
+    return out
+
+
+def _rendimiento_esperado(c: dict, riesgos: list[dict], series: dict, idx: list[int],
+                          idx_rec: list[int], secano: bool, factor_agua: float,
+                          factor_suelo: float = 1.0) -> float:
+    """
+    Media de los rendimientos año a año: mitad serie completa, mitad últimos 15 años
+    (_PESO_RECIENTE). Sin datos de clima, el de un año normal.
+    """
+    def media(ix):
+        v = [r for r in _rendimientos_anuales(c, riesgos, series, ix, secano, factor_agua, factor_suelo)
+             if r is not None]
+        return sum(v) / len(v) if v else None
+
+    todos, rec = media(idx), media(idx_rec)
+    if todos is None:
+        return c["rendimiento_kg_ha"] * factor_suelo
+    if rec is None:
+        rec = todos
+    return (1 - _PESO_RECIENTE) * todos + _PESO_RECIENTE * rec
+
+
 def _con_dato(riesgo: dict, series: dict, idx: list[int]) -> list[int]:
     """Años de idx en los que la serie del riesgo tiene dato (no null)."""
     s = series.get(riesgo["serie"])
@@ -618,9 +722,27 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
     # ---- Rotación actual: mismo método que las leguminosas --------------------
     riesgos_cereal = _riesgos(CEREAL, secano, clima.get("umbral_primavera_seca_mm", CEREAL["lluvia_prim_min_mm"]),
                               factor_agua)
-    pen_cereal = min(_penalizacion_clima(riesgos_cereal, series, idx, idx_rec), 0.9)
+    def margen_cultivo(clave: str) -> float:
+        c = CULTIVOS_ROTACION[clave]
+        if not c["invierno"]:
+            return _margen(c)            # girasol y barbecho: sin riesgo climático (todavía)
+        return _margen(c, _rendimiento_esperado(c, riesgos_cereal, series, idx, idx_rec,
+                                                secano, factor_agua))
+
     cultivos_actuales = parcela.get("rotacion_actual") or ["trigo", "cebada", "trigo"]
-    valor_actual, detalle_actual, avisos_rotacion = _valor_rotacion_actual(cultivos_actuales, pen_cereal)
+    avisos_rotacion, detalle_actual = [], []
+    for clave in cultivos_actuales:
+        if clave not in CULTIVOS_ROTACION:
+            avisos_rotacion.append(f"No tenemos datos de '{clave}' en la rotación actual: se ha valorado como trigo.")
+            clave = "trigo"
+        detalle_actual.append({"cultivo": clave, "valor_eur_ha": margen_cultivo(clave)})
+    if "girasol" in cultivos_actuales:
+        avisos_rotacion.append("El riesgo del girasol (calor y sequía de verano) todavía no se calcula.")
+    valor_actual = round(sum(d["valor_eur_ha"] for d in detalle_actual), 1)
+    for d in detalle_actual:
+        d["valor_eur_ha"] = round(d["valor_eur_ha"], 1)
+    # Los cereales que van detrás de la leguminosa (trigo y cebada), con el clima de la parcela
+    margen_trigo, margen_cebada = margen_cultivo("trigo"), margen_cultivo("cebada")
     rotacion_actual = {
         "cultivos":        cultivos_actuales,
         "valor_eur_ha_3c": valor_actual,
@@ -669,16 +791,21 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         anios_buenos_40 = _contar_buenos_anios(riesgos, series, idx)
         anios_buenos_15 = _contar_buenos_anios(riesgos, series, idx_rec)
 
-        # ---- FILTRO 4: economía -----------------------------------------------
-        penalizacion = _penalizacion_clima(riesgos, series, idx, idx_rec)
+        # ---- FILTRO 4: economía (margen año a año) ------------------------------
+        perdida_suelo = 0.0
         if calizo and leg["penaliza_caliza"]:
-            penalizacion += _PEN_CALIZA                 # clorosis
+            perdida_suelo += _PEN_CALIZA                # clorosis
         if leg["requiere_drenaje"] and drenaje == "malo":
-            penalizacion += _PEN_DRENAJE_MALO           # encharcamiento en años lluviosos
+            perdida_suelo += _PEN_DRENAJE_MALO          # encharcamiento en años lluviosos
         if leg["cosecha_a_ras"] and clase_pendiente:
-            penalizacion += _PEN_PENDIENTE[clase_pendiente]  # pérdidas al cosechar
-        penalizacion = min(penalizacion, 0.9)
-        valor_base = round(leg["valor_base_ref"] * (1.0 - penalizacion) + _PAC_HASTA_70_HA, 1)
+            perdida_suelo += _PEN_PENDIENTE[clase_pendiente]  # pérdidas al cosechar
+        factor_suelo = max(0.1, 1.0 - perdida_suelo)
+        rendimiento = _rendimiento_esperado(leg, riesgos, series, idx, idx_rec, secano,
+                                            factor_agua, factor_suelo)
+        margen_leg = _margen(leg, rendimiento)
+        # Rotación leguminosa → trigo → cebada, más el ecorrégimen de rotación con mejorantes
+        valor_base = round(margen_leg + margen_trigo + margen_cebada + _PAC_HASTA_70_HA, 1)
+        valor_total = valor_base + leg["credito_n_kg_ha"] * precio_n
 
         ranking.append({
             "cultivo":              clave,
@@ -689,18 +816,22 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
             "anios_buenos_40":      anios_buenos_40,
             "anios_buenos_15":      anios_buenos_15,
             "riesgo_principal":     _riesgo_principal(riesgos, series, idx_rec),
-            "motivos":              _generar_motivos(leg, riesgos, series, idx_rec, secano,
+            "motivos":              [_motivo_rendimiento(leg, rendimiento, margen_leg)] +
+                                    _generar_motivos(leg, riesgos, series, idx_rec, secano,
                                                      ph, calizo, drenaje, arcilla, co, n_suelo,
                                                      agua_util, factor_agua, pendiente, clase_pendiente),
+            "rendimiento_esperado_kg_ha": round(rendimiento),
+            "margen_campana_eur_ha": round(margen_leg, 1),
             "datos_que_faltan":     _datos_que_faltan(clave, leg, suelo, drenaje, secano),
             "revisar_con_tecnico":  leg.get("revisar_con_tecnico", ""),
             "factores":             _factores(
                 leg, riesgos, series, idx_rec, secano, ph, calizo, drenaje,
                 suelo.get("textura"), clase_pendiente, pendiente,
-                valor_base + leg["credito_n_kg_ha"] * precio_n,
+                valor_total,
                 rotacion_actual["valor_eur_ha_3c"],
             ),
-            "_score_val":           _score(valor_base, anios_buenos_15, n_rec, prioridad,
+            # Se ordena por lo que ve el agricultor: con el ahorro de nitrógeno
+            "_score_val":           _score(valor_total, anios_buenos_15, n_rec, prioridad,
                                            leg["mejora_suelo_bonus"] * factor_mo),
         })
 
@@ -726,16 +857,23 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
     }
 
 
-def _score(valor_base: float, buenos_15: int, n_rec: int, prioridad: str, bonus_suelo: float) -> float:
+def _score(valor: float, buenos_15: int, n_rec: int, prioridad: str, bonus_suelo: float) -> float:
     """
-    Orden del ranking según la prioridad del agricultor.
-    ganar → €  |  riesgo → años buenos recientes  |  suelo → € + bonus según materia orgánica
+    Orden del ranking según la prioridad del agricultor (la web manda siempre "ganar").
+    ganar → € con el ahorro de N  |  riesgo → años buenos recientes  |  suelo → € + bonus
     """
     if prioridad == "riesgo":
-        return valor_base * 0.4 + (buenos_15 / max(n_rec, 1)) * 300
+        return valor * 0.4 + (buenos_15 / max(n_rec, 1)) * 300
     if prioridad == "suelo":
-        return valor_base + bonus_suelo
-    return valor_base
+        return valor + bonus_suelo
+    return valor
+
+
+def _motivo_rendimiento(leg: dict, rendimiento: float, margen: float) -> str:
+    kg = f"{rendimiento:,.0f}".replace(",", ".")
+    signo = "deja" if margen >= 0 else "pierde"
+    return (f"Rendimiento esperado en tu parcela: {kg} kg/ha según el clima de los últimos años; "
+            f"{signo} unos {abs(margen):.0f} €/ha por campaña")
 
 
 # ---------------------------------------------------------------------------

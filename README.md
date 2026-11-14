@@ -25,7 +25,7 @@ Initial use case: dryland cereal farms in Castilla y León, Spain, where fertili
 
 Transparent rules, not a black box (`motor/engine.py`):
 
-`SIGPAC + POWER + SoilGrids + MODIS → yearly indicators per campaign (motor/adaptador.py) → soil filters (pH, lime, waterlogging) → bad years per crop (drought, wet spring, heat, spring and winter frost, dry autumn; drought threshold adjusted by soil water capacity) → €/ha in 3 campaigns minus climate, soil and slope penalties + CAP eco-scheme → ranking against the current rotation → factor notes, explanation and confidence (MODIS NDVI vs spring rain)`
+`SIGPAC + POWER + SoilGrids + MODIS → yearly indicators per campaign (motor/adaptador.py) → soil filters (pH, lime, waterlogging) → yield of every crop in every year of the series (normal-year yield × response to that spring's rain, different per crop × losses for the heat, frost, dry autumn or wet spring of that year × soil and slope) → margin per year = yield × price − direct costs → mean of the whole series and the last 15 years → legume–wheat–barley rotation + CAP eco-scheme vs the current rotation, computed the same way → ranking by € including the nitrogen credit → factor notes, explanation and confidence (MODIS NDVI vs spring rain)`
 
 All agronomic parameters, prices, costs and thresholds are at the top of `motor/engine.py` (`LEGUMINOSAS`, `CEREAL`, `CULTIVOS_ROTACION`) with their sources. Values without a source are marked `# estimación` in the code.
 
