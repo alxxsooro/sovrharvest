@@ -488,7 +488,8 @@ function leerRotacion() {
 }
 
 async function cargarAnalisis(parcela, r) {
-  if (CFG.API_URL) {
+  // La parcela de ejemplo (inventada) siempre usa los datos de ejemplo, haya API o no
+  if (CFG.API_URL && parcela.origen !== "ejemplo") {
     const ref = parcela.referencia_texto || ["provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"].map((k) => parcela.referencia[k] ?? 0).join("-");
     const q = new URLSearchParams({ referencia: ref, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
     const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
@@ -899,20 +900,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#tab-sigpac").addEventListener("click", () => cambiarModo("sigpac"));
   $("#tab-calle").addEventListener("click", () => cambiarModo("calle"));
   $("#formulario").addEventListener("submit", analizar);
-  if (CFG.API_URL) $("#btn-ejemplo").textContent = "Probar con una parcela real de ejemplo";
-  $("#btn-ejemplo").addEventListener("click", async (ev) => {
+  $("#btn-ejemplo").addEventListener("click", () => {
     const f = $("#form-entrar");
-    limpiarAvisosEntrada();
-    if (!CFG.API_URL) { f.ponerRef({ provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 }); f.requestSubmit(); return; }
-    const b = ev.currentTarget; b.disabled = true; b.textContent = "Buscando una parcela de cereal…";
-    try {
-      const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/ejemplo`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No hemos podido traer la parcela de ejemplo.");
-      const p = await r.json();
-      f.ponerRef(p.referencia);
-      await abrirParcela(p);
-    } catch (e) { $("#error-entrar").textContent = e.message; $("#error-entrar").hidden = false; }
-    finally { b.disabled = false; b.textContent = "Probar con una parcela real de ejemplo"; }
+    f.ponerRef({ provincia: 47, municipio: 86, agregado: 0, zona: 0, poligono: 12, parcela: 34, recinto: 1 });
+    f.requestSubmit();
   });
   $("#btn-salir").addEventListener("click", salir);
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-ir]"); if (b) irA(b.dataset.ir); });
