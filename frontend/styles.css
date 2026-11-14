@@ -350,3 +350,85 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 48px
   .sigpac .campo--ancho, .sigpac details, .sigpac .btn, .sigpac .ayuda-ref { grid-column: span 2; }
 }
 @media print { .menu, .sesion, .parcela-hero .mapa { display: none !important; } .ficha-parcela { position: static; box-shadow: none; } }
+
+/* ===== v4 ===== */
+/* Menú de secciones */
+.menu button { background: none; border: 0; color: #f3f1e6; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; opacity: .85; }
+.menu button:hover { opacity: 1; background: rgba(255,255,255,.08); }
+.menu button[aria-current="true"] { background: #f3f1e6; color: var(--cebada); opacity: 1; }
+.sesion__parcela { font-family: var(--slab); font-size: 1rem; font-weight: 600; letter-spacing: .01em; }
+
+/* Referencia SIGPAC con tipografía de cartela */
+.ref { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.ref__seg { display: grid; justify-items: center; min-width: 46px; padding: 6px 8px 4px; border-radius: 10px; background: var(--campo); border: 1px solid var(--linea); }
+.ref__seg b { font-family: var(--slab); font-weight: 700; font-size: 1.35rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.ref__seg small { font-size: .68rem; color: var(--tinta-2); margin-top: 3px; }
+.ref__seg--menor { opacity: .6; }
+.sigpac input { font-family: var(--slab); font-weight: 700; font-size: 1.5rem; text-align: center; letter-spacing: .04em; font-variant-numeric: lining-nums tabular-nums; padding: 10px; }
+.sigpac select { font-family: var(--slab); font-weight: 600; font-size: 1.15rem; }
+.sigpac input::placeholder { color: #b7bdb0; font-weight: 600; }
+
+/* Entrada inmersiva */
+body.modo-intro .barra { position: fixed; top: 0; left: 0; right: 0; z-index: 1200; background: transparent; }
+body.modo-intro .pie { display: none; }
+.intro { position: relative; height: 340vh; width: 100vw; margin-left: calc(50% - 50vw); }
+.intro__escena { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #1f2b22; }
+.mapa--intro { position: absolute; inset: 0; min-height: 0; height: 100%; background: #1f2b22; }
+.mapa--intro .leaflet-control-attribution { background: rgba(23,34,25,.6); color: #cfd4c8; }
+.mapa--intro .leaflet-control-attribution a { color: #e6e9dd; }
+.intro__velo { position: absolute; inset: 0; background: #0f1811; opacity: .5; pointer-events: none; z-index: 450; }
+.intro__texto { position: absolute; z-index: 600; left: clamp(20px, 7vw, 110px); top: 50%; transform: translateY(-50%); max-width: 640px; color: #f6f3e8; }
+.intro__marca { font-family: var(--slab); font-weight: 700; color: var(--trigo); font-size: 1.2rem; margin-bottom: 14px; }
+.intro__texto h1 { font-size: clamp(2.6rem, 6.4vw, 5.2rem); line-height: 1.02; margin-bottom: 18px; color: #fff; }
+.intro__texto h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; margin-bottom: 14px; color: #fff; }
+.intro__texto p { font-size: clamp(1.1rem, 1.6vw, 1.35rem); max-width: 34ch; opacity: .92; }
+.intro__texto--2 { opacity: 0; }
+.intro__baja { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 30px; color: var(--trigo); font-weight: 700; text-decoration: none; }
+.intro__baja::after { content: ""; width: 2px; height: 46px; background: var(--trigo); margin-left: 10px; animation: baja 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes baja { 0% { transform: scaleY(0); } 60% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+.acceso { position: absolute; z-index: 650; right: clamp(16px, 6vw, 96px); top: 50%; width: min(470px, calc(100% - 32px)); background: var(--papel); border-radius: 26px; padding: 28px 28px 22px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.7); opacity: 0; transform: translate(0, calc(-50% + 24px)); pointer-events: none; transition: opacity .35s ease, transform .35s ease; }
+.acceso.visible { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+.acceso h2 { font-size: 2rem; margin-bottom: 6px; }
+.acceso .entradilla { font-size: 1rem; margin-bottom: 16px; }
+.acceso .sigpac { padding: 0; border: 0; background: none; }
+.acceso__pie { display: grid; gap: 6px; margin-top: 14px; font-size: .88rem; color: var(--tinta-2); }
+
+/* Etiquetas de cada legumbre */
+.insignias { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.insignia { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: .75rem; font-weight: 700; }
+.insignia .ico { width: 14px; height: 14px; }
+.insignia--segura { background: var(--cielo-claro); color: #1f4f70; }
+.insignia--tierra { background: #efe4d6; color: #5d4329; }
+.alternativas { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); display: grid; gap: 8px; }
+.alternativas p { display: flex; gap: 10px; align-items: flex-start; }
+.alternativas .insignia { flex: none; margin-top: 2px; }
+
+/* Tu tierra */
+.composicion { margin-bottom: 22px; }
+.composicion__barra { display: flex; height: 46px; border-radius: 12px; overflow: hidden; }
+.composicion__barra div { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; }
+.c-arena { background: #c9a66b; } .c-limo { background: #9b7b55; } .c-arcilla { background: #6b4f35; }
+.composicion__pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: .9rem; color: var(--tinta-2); }
+.claves-tierra { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.clave { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-medio); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.clave__cabeza { display: flex; gap: 10px; align-items: center; }
+.clave__cabeza .ico { width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: #efe4d6; color: var(--tierra); }
+.clave h3 { font-size: 1.25rem; }
+.clave p { color: var(--tinta-2); font-size: .98rem; }
+.clave__dato { font-family: var(--slab); font-weight: 600; color: var(--tinta); }
+.clave__leg { display: flex; flex-wrap: wrap; gap: 6px; }
+.clave__leg span { border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 700; }
+.leg-bien { background: var(--veza-claro); color: var(--cebada); }
+.leg-mal { background: var(--amapola-claro); color: #7d2318; }
+
+@media (max-width: 860px) {
+  .intro__texto { top: 22%; transform: none; right: 20px; }
+  .acceso { top: auto; bottom: 16px; right: 16px; left: 16px; width: auto; transform: translateY(24px); }
+  .acceso.visible { transform: none; }
+  .menu { overflow-x: auto; flex-wrap: nowrap; }
+  .menu button { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .intro { height: 100vh; } .intro__baja::after { animation: none; } }
+#tierra.tierra { display: block; }
+.anio { aspect-ratio: auto; height: 40px; }
+@media (max-width: 860px) { .anio { height: 30px; } }

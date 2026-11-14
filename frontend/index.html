@@ -35,12 +35,16 @@
       <svg class="marca__logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 34V16m0 0c0-5 3.5-8 9-8 0 5-3.5 8-9 8zm0 6c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor"/></svg>
       <span id="nombre-app">Rotasat</span>
     </a>
-    <nav class="menu" id="menu" aria-label="Menú principal" hidden>
-      <a href="#/mi-parcela" data-vista="parcela">Mi parcela</a>
-      <a href="#/comparar" data-vista="comparar">Comparar parcelas</a>
+    <nav class="menu" id="menu" aria-label="Secciones" hidden>
+      <button type="button" data-ir="paso-siembra">Mi parcela</button>
+      <button type="button" data-ir="veredicto" data-con-resultado>Recomendación</button>
+      <button type="button" data-ir="t-comparar" data-con-resultado>Legumbres</button>
+      <button type="button" data-ir="t-primaveras" data-con-resultado>Clima</button>
+      <button type="button" data-ir="t-plan" data-con-resultado>Plan</button>
+      <button type="button" data-ir="t-tierra" data-con-resultado>Tu tierra</button>
     </nav>
     <div class="sesion" id="sesion" hidden>
-      <span id="sesion-ref"></span>
+      <span class="sesion__parcela" id="sesion-ref"></span>
       <button type="button" class="btn-texto btn-texto--claro" id="btn-salir">Cambiar de parcela</button>
     </div>
   </header>
@@ -48,17 +52,32 @@
   <div id="aviso-ejemplo" class="aviso-ejemplo" role="status" hidden></div>
 
   <main>
-    <!-- ENTRAR CON LA REFERENCIA SIGPAC -->
-    <section class="vista entrar" id="vista-entrar" aria-labelledby="t-entrar" hidden>
-      <div class="entrar__texto">
-        <h1 id="t-entrar">Entra con tu parcela</h1>
-        <p class="entradilla">Escribe la referencia SIGPAC de tu parcela. La tienes en tu declaración de la PAC o en el visor del SIGPAC.</p>
-        <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
-        <p class="error" id="error-entrar" role="alert" hidden></p>
-        <button type="button" class="btn-texto" id="btn-ejemplo">Probar con una parcela de ejemplo (inventada)</button>
-        <p class="nota">No hace falta contraseña. Solo usamos la referencia para encontrar tu parcela en el mapa.</p>
+    <!-- ENTRAR: mapa de España que se acerca a Castilla y León al bajar -->
+    <section class="vista intro" id="vista-entrar" aria-labelledby="t-entrar" hidden>
+      <div class="intro__escena">
+        <div id="mapa-intro" class="mapa mapa--intro" aria-hidden="true"></div>
+        <div class="intro__velo" id="intro-velo"></div>
+        <div class="intro__texto" id="intro-1">
+          <p class="intro__marca">Rotasat</p>
+          <h1>Cada parcela tiene su propio clima.</h1>
+          <p>Con décadas de datos de satélite de la NASA te decimos qué legumbre meter en tu rotación de cereal, y por qué.</p>
+          <a class="intro__baja" href="#acceso" id="intro-baja">Baja para empezar</a>
+        </div>
+        <div class="intro__texto intro__texto--2" id="intro-2">
+          <h2>Empezamos por Castilla y León.</h2>
+          <p>Nueve provincias de cereal de secano, donde una primavera seca decide el año.</p>
+        </div>
+        <div class="acceso" id="acceso">
+          <h2 id="t-entrar">Entra con tu parcela</h2>
+          <p class="entradilla">Escribe la referencia SIGPAC. La tienes en tu declaración de la PAC.</p>
+          <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
+          <p class="error" id="error-entrar" role="alert" hidden></p>
+          <div class="acceso__pie">
+            <button type="button" class="btn-texto" id="btn-ejemplo">Probar con una parcela de ejemplo (inventada)</button>
+            <span>Sin contraseña: solo usamos la referencia para encontrar tu parcela.</span>
+          </div>
+        </div>
       </div>
-      <div class="entrar__mapa"><div id="mapa-entrar" class="mapa" aria-label="Mapa de Castilla y León"></div></div>
     </section>
 
     <!-- MI PARCELA -->
@@ -71,7 +90,7 @@
       <section class="bloque" id="paso-siembra" aria-labelledby="t-siembra">
         <div class="bloque__cabeza">
           <h2 id="t-siembra">¿Qué has sembrado en esta parcela?</h2>
-          <p class="entradilla">Con esto comparamos lo que haces ahora con las legumbres que mejor encajan en tu tierra.</p>
+          <p class="entradilla">Con esto comparamos lo que haces ahora con las legumbres que mejor encajan en tu tierra. Buscamos lo que más dinero te deja, teniendo en cuenta los años que salen mal.</p>
         </div>
         <form id="formulario" class="cuestionario">
           <fieldset class="pregunta">
@@ -83,14 +102,6 @@
             <div class="opciones">
               <label class="opcion"><input type="radio" name="riego" value="secano" checked><span>No, es de secano</span></label>
               <label class="opcion"><input type="radio" name="riego" value="regadio"><span>Sí, es de regadío</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="pregunta">
-            <legend>¿Qué te importa más?</legend>
-            <div class="opciones opciones--grandes">
-              <label class="opcion"><input type="radio" name="prioridad" value="ganar" checked><span><svg class="ico" aria-hidden="true"><use href="#i-euro"/></svg>Ganar más dinero</span></label>
-              <label class="opcion"><input type="radio" name="prioridad" value="riesgo"><span><svg class="ico" aria-hidden="true"><use href="#i-gota"/></svg>Arriesgar lo menos posible</span></label>
-              <label class="opcion"><input type="radio" name="prioridad" value="suelo"><span><svg class="ico" aria-hidden="true"><use href="#i-suelo"/></svg>Cuidar mi tierra</span></label>
             </div>
           </fieldset>
           <p class="error" id="error-form" role="alert" hidden></p>
@@ -140,34 +151,12 @@
 
         <section class="acciones">
           <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
-          <a class="btn btn--claro" href="#/comparar">Comparar con otra parcela</a>
+          <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
         </section>
         <ul class="avisos" id="avisos"></ul>
       </div>
     </section>
 
-    <!-- COMPARAR PARCELAS -->
-    <section class="vista" id="vista-comparar" hidden>
-      <section class="bloque" aria-labelledby="t-otra">
-        <div class="bloque__cabeza">
-          <h1 id="t-otra">Compara tu parcela con otra</h1>
-          <p class="entradilla">Busca otra parcela por su referencia SIGPAC: la de un vecino, una que quieras arrendar o una de tus otras fincas. Usamos lo que has sembrado en la tuya para comparar en igualdad.</p>
-        </div>
-        <div class="comparar-busqueda">
-          <form id="form-otra" class="sigpac" data-prefijo="o" novalidate></form>
-          <p class="error" id="error-otra" role="alert" hidden></p>
-        </div>
-      </section>
-      <section class="bloque cargando" id="cargando-otra" hidden aria-live="polite">
-        <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <p>Analizando las dos parcelas…</p>
-      </section>
-      <div id="resultado-comparar" hidden>
-        <div id="mapa-comparar" class="mapa mapa--comparar" aria-label="Mapa con las dos parcelas"></div>
-        <div class="tabla-marco"><table class="duelo" id="duelo"></table></div>
-        <p class="nota" id="nota-comparar"></p>
-      </div>
-    </section>
   </main>
 
   <footer class="pie">
