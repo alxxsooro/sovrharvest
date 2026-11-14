@@ -13,7 +13,9 @@ Campaña Y = de octubre de Y-1 a julio de Y (misma convención que MODIS):
   heladas_invierno_menos8  días de 1 dic de Y-1 a fin de feb de Y con T2M_MIN <= -8 °C
   heladas_tardias          días de 1 mar - 30 abr de Y con T2M_MIN <= 0 °C
 
-Cada fuente puede llegar con estado "error": su bloque sale como None y se avisa.
+Cada fuente puede llegar con estado "error" o "pendiente" (datos/servidor.py la sigue
+recogiendo en segundo plano): su bloque sale como None, se avisa y, si está pendiente,
+se apunta en "pendientes" para que la web vuelva a preguntar.
 """
 
 from __future__ import annotations
@@ -37,9 +39,15 @@ def _ok(fuente: dict | None) -> bool:
     return bool(fuente) and fuente.get("estado") == "ok"
 
 
+def _pendiente(fuente: dict | None) -> bool:
+    return bool(fuente) and fuente.get("estado") == "pendiente"
+
+
 def _error(nombre: str, fuente: dict | None) -> str:
     if not fuente:
         return f"No se ha consultado {nombre}."
+    if _pendiente(fuente):
+        return f"{nombre} todavía se está descargando: el resultado se completará en unos minutos."
     return f"{nombre} no ha respondido: {fuente.get('error', 'error desconocido')}"
 
 
@@ -104,7 +112,9 @@ def clima_desde_power(power: dict) -> tuple[dict | None, list[str]]:
         avisos.append(f"Campañas sin datos completos de NASA POWER, no usadas: {incompletas}.")
 
     def media(lista):
-        return round(sum(lista) / len(lista), 1)
+        return round(sum(lista) / len(lista), 1) if lista else None
+
+    calor_desde_2000 = [c for a, c in zip(anios, calor) if a >= 2000]
 
     clima = {
         "fuente": "NASA POWER (diario, ~50 km)",
@@ -122,6 +132,7 @@ def clima_desde_power(power: dict) -> tuple[dict | None, list[str]]:
             "lluvia_primavera_media_15": media(primavera[-_N_RECIENTES:]),
             "dias_calor_mayo_media_40": media(calor),
             "dias_calor_mayo_media_15": media(calor[-_N_RECIENTES:]),
+            "dias_calor_mayo_media_desde_2000": media(calor_desde_2000),
         },
     }
     return clima, avisos
@@ -236,10 +247,12 @@ def imerg_mensual(imerg: dict) -> list:
 def desde_recogida(fuentes: dict) -> dict:
     """
     fuentes: el bloque "fuentes" de resultado.json de recogida.py.
-    Devuelve {"suelo", "clima", "sigpac", "vegetacion", "lluvia_imerg_mensual_mm", "avisos"}.
-    Los bloques de fuentes que fallan salen como None.
+    Devuelve {"suelo", "clima", "sigpac", "vegetacion", "lluvia_imerg_mensual_mm",
+              "avisos", "pendientes"}.
+    Los bloques de fuentes que fallan o siguen pendientes salen como None.
     """
     avisos: list[str] = []
+    pendientes = [n for n, f in fuentes.items() if _pendiente(f)]
     salida = {"suelo": None, "clima": None, "sigpac": None, "vegetacion": None,
               "lluvia_imerg_mensual_mm": None}
 
@@ -271,4 +284,5 @@ def desde_recogida(fuentes: dict) -> dict:
         avisos.append(_error("NASA IMERG", fuentes.get("imerg")))
 
     salida["avisos"] = avisos
+    salida["pendientes"] = pendientes
     return salida

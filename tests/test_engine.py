@@ -452,3 +452,22 @@ def test_descartadas_dicen_su_factor():
     r = motor(s=suelo(calizo=True, arcilla_pct=58))
     assert r["descartadas"]
     assert all(d["factor"] == "suelo" for d in r["descartadas"])
+
+
+def test_nulls_del_contrato_v4_no_cuentan():
+    # Calor y heladas solo desde 2000 (null antes): un null no es año malo ni bueno para ese riesgo
+    n_null = 8
+    calor = [None] * n_null + [0] * (N_ANIOS - n_null)
+    con_nulls = motor(c=clima(dias_calor_mayo_30=calor, heladas_tardias=calor))
+    sin_nulls = motor()
+    assert con_nulls["ranking"] == sin_nulls["ranking"]
+    # Si todos los años con dato son malos, la penalización es la misma que sin nulls
+    calor_malo = [None] * n_null + [10] * (N_ANIOS - n_null)
+    a = por_cultivo(motor(c=clima(dias_calor_mayo_30=calor_malo)))["guisante"]
+    b = por_cultivo(motor(c=clima(dias_calor_mayo_30=[10] * N_ANIOS)))["guisante"]
+    assert a["valor_base_eur_ha_3c"] == b["valor_base_eur_ha_3c"]
+
+
+def test_serie_entera_null_avisa():
+    r = motor(c=clima(heladas_invierno_menos8=[None] * N_ANIOS))
+    assert any("ningún dato" in a for a in r["avisos"])

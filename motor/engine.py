@@ -276,7 +276,8 @@ def _preparar_clima(clima: dict) -> tuple[dict, list[int], list[str]]:
     """
     Devuelve (series, anios, avisos). Ordena todas las series por año y las
     recorta a la misma longitud. Una serie que falta queda como None y su
-    riesgo no se evalúa.
+    riesgo no se evalúa. Dentro de una serie, un valor null (contrato v4: calor
+    y heladas antes de 2000) significa "sin dato ese año" y no cuenta.
     """
     avisos: list[str] = []
     anios = [int(a) for a in (clima.get("anios") or [])]
@@ -287,8 +288,11 @@ def _preparar_clima(clima: dict) -> tuple[dict, list[int], list[str]]:
         if valores is None:
             series[clave] = None
             avisos.append(f"Falta el indicador de clima '{clave}': ese riesgo no se ha evaluado.")
+        elif all(x is None for x in valores):
+            series[clave] = None
+            avisos.append(f"El indicador de clima '{clave}' no tiene ningún dato: ese riesgo no se ha evaluado.")
         else:
-            series[clave] = [float(x) for x in valores]
+            series[clave] = [None if x is None else float(x) for x in valores]
 
     presentes = [s for s in series.values() if s is not None]
     longitudes = [len(s) for s in presentes] + ([len(anios)] if anios else [])
@@ -369,7 +373,9 @@ def _riesgos(p: dict, secano: bool, umbral_sequia: float | None = None) -> list[
     return r
 
 
-def _es_malo(valor: float, riesgo: dict) -> bool:
+def _es_malo(valor: float | None, riesgo: dict) -> bool:
+    if valor is None:          # sin dato ese año: no cuenta como malo
+        return False
     if riesgo["tipo"] == "min":
         return valor < riesgo["umbral"]
     return valor > riesgo["umbral"]
@@ -395,14 +401,26 @@ def _contar_buenos_anios(riesgos: list[dict], series: dict, idx: list[int]) -> i
     return buenos
 
 
+def _con_dato(riesgo: dict, series: dict, idx: list[int]) -> list[int]:
+    """Años de idx en los que la serie del riesgo tiene dato (no null)."""
+    s = series.get(riesgo["serie"])
+    if s is None:
+        return []
+    return [i for i in idx if s[i] is not None]
+
+
 def _penalizacion_clima(riesgos: list[dict], series: dict, idx: list[int], idx_rec: list[int]) -> float:
-    """Fracción de años malos × peso, mezclando serie completa y últimos 15 años."""
-    if not idx:
-        return 0.0
+    """
+    Fracción de años malos × peso, mezclando serie completa y últimos 15 años.
+    La fracción se calcula sobre los años con dato de cada serie.
+    """
     pen = 0.0
     for r in riesgos:
-        f_todos = _contar_malos(r, series, idx) / len(idx)
-        f_rec   = _contar_malos(r, series, idx_rec) / len(idx_rec)
+        todos, rec = _con_dato(r, series, idx), _con_dato(r, series, idx_rec)
+        if not todos:
+            continue
+        f_todos = _contar_malos(r, series, todos) / len(todos)
+        f_rec   = _contar_malos(r, series, rec) / len(rec) if rec else f_todos
         pen += r["pen"] * ((1 - _PESO_RECIENTE) * f_todos + _PESO_RECIENTE * f_rec)
     return pen
 

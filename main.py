@@ -1,92 +1,214 @@
 """
-API de SovrHarvest — punto de entrada.
+API de SovrHarvest — punto de entrada (un solo servidor para la web).
 
-Mientras Persona A no tenga su módulo listo, usa los datos de ejemplo del contrato.
-Cuando A entregue datos/fetcher.py, el switch es automático (ver comentario abajo).
+Usa por dentro la recogida de Persona A (datos/servidor.py y datos/recogida.py):
+  GET /sigpac?provincia=47&municipio=136&poligono=2&parcela=12&recinto=2
+      → busca el recinto en SIGPAC y lanza ya la recogida de datos en segundo plano.
+  GET /analyze?referencia=47-136-0-0-2-12-2&rotacion=trigo,cebada,trigo&riego=secano
+      → recogida (A) → adaptador → motor (B). POWER y SoilGrids se esperan hasta
+        `espera` segundos; IMERG y MODIS siguen en segundo plano y salen en
+        "pendientes" hasta que terminan (la web puede volver a llamar).
+  GET /analyze?lat=..&lon=..
+      → sin referencia: datos de ejemplo del contrato (inventados).
 
-Arrancar:
+Arrancar (desde la raíz del repo):
+    pip install -r requirements.txt
     uvicorn main:app --reload
+IMERG necesita la variable de entorno EARTHDATA_TOKEN; sin ella sale como error y
+el resto funciona.
 """
 
 import json
+import os
 import pathlib
+import sys
+from concurrent.futures import wait
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from motor.adaptador import desde_recogida
 from motor.engine import run_motor
 
-app = FastAPI(title="SovrHarvest API", version="0.1.0")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
-
-_CONTRATO_DIR = pathlib.Path(__file__).parent / "contrato"
+_RAIZ = pathlib.Path(__file__).parent
+_CONTRATO_DIR = _RAIZ / "contrato"
 _EJEMPLO = json.loads((_CONTRATO_DIR / "ejemplo.json").read_text(encoding="utf-8"))
+_AVISO_EJEMPLO = "DATOS DE EJEMPLO inventados para desarrollar. No son datos reales de NASA ni SoilGrids."
 
 # ---------------------------------------------------------------------------
-# Cuando Persona A entregue su módulo, cambiar esto:
-#   from datos.fetcher import fetch_datos
-# y poner _PERSONA_A_LISTO = True
+# Recogida de Persona A (datos/servidor.py). Si no está o le faltan
+# dependencias, la API sigue funcionando con los datos de ejemplo.
 # ---------------------------------------------------------------------------
+os.environ.setdefault("SOVR_SALIDA", str(_RAIZ / "datos" / "salida"))
+sys.path.insert(0, str(_RAIZ / "datos"))
 try:
-    from datos.fetcher import fetch_datos  # type: ignore[import]
-    _PERSONA_A_LISTO = True
+    import servidor as _servidor  # type: ignore[import-not-found]
 except ImportError:
-    _PERSONA_A_LISTO = False
+    _servidor = None
 
+PROVINCIAS = {
+    5: "Ávila", 9: "Burgos", 24: "León", 34: "Palencia", 37: "Salamanca",
+    40: "Segovia", 42: "Soria", 47: "Valladolid", 49: "Zamora",
+}
+USOS_SIGPAC = {
+    "TA": "Tierra arable", "TH": "Huerta", "PS": "Pastizal", "PR": "Pasto arbustivo",
+    "PA": "Pasto con arbolado", "FO": "Forestal", "VI": "Viñedo", "OV": "Olivar",
+    "FY": "Frutales", "FS": "Frutos secos", "IM": "Improductivo", "ZU": "Zona urbana",
+    "CA": "Viales", "AG": "Corrientes y superficies de agua", "ED": "Edificaciones",
+    "IV": "Invernaderos",
+}
+
+app = FastAPI(title="SovrHarvest API", version="0.2.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+
+
+def _recoger(referencia: str, espera: float) -> dict:
+    """
+    Lanza (o reutiliza) la recogida de A para el recinto y espera hasta `espera`
+    segundos a las fuentes rápidas. Devuelve {"descartado", "avisos", "sigpac", "fuentes"},
+    con las fuentes no terminadas como {"estado": "pendiente"}.
+    """
+    t = _servidor._obtener(referencia)
+    if t.get("descartado"):
+        return {"descartado": True, "avisos": t["avisos"], "sigpac": t["sigpac"], "fuentes": {}}
+    if espera > 0:
+        wait([t["futuros"][n] for n in _servidor.RAPIDAS], timeout=espera)
+    with _servidor.cerrojo:
+        fuentes = {n: t["fuentes"].get(n, {"estado": "pendiente"})
+                   for n in (*_servidor.RAPIDAS, *_servidor.LENTAS)}
+    fuentes["sigpac"] = t["sigpac"]
+    return {"descartado": False, "avisos": t["avisos"], "sigpac": t["sigpac"], "fuentes": fuentes}
+
+
+def _sin_recogida() -> JSONResponse:
+    return JSONResponse(status_code=503, content={
+        "error": "La recogida de datos (datos/servidor.py) no está disponible en este servidor."})
+
+
+# ---------------------------------------------------------------------------
+# /sigpac
+# ---------------------------------------------------------------------------
+
+@app.get("/sigpac")
+def sigpac(
+    provincia: int = Query(...),
+    municipio: int = Query(...),
+    poligono:  int = Query(...),
+    parcela:   int = Query(...),
+    agregado:  int = Query(0),
+    zona:      int = Query(0),
+    recinto:   int = Query(1),
+):
+    if _servidor is None:
+        return _sin_recogida()
+    partes = [provincia, municipio, agregado, zona, poligono, parcela, recinto]
+    referencia = "-".join(map(str, partes))
+    try:
+        r = _recoger(referencia, espera=0)     # también deja lanzada la recogida
+    except HTTPException as e:
+        if e.status_code == 502:
+            return JSONResponse(status_code=404, content={
+                "error": "No existe esa parcela en el SIGPAC (o el SIGPAC no responde)."})
+        raise
+
+    rec = r["sigpac"].get("bruto", {})
+    prov = PROVINCIAS.get(provincia, f"provincia {provincia}")
+    uso = rec.get("uso_sigpac")
+    return {
+        "origen": "api",
+        "referencia": dict(zip(
+            ("provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"), partes)),
+        "referencia_texto": referencia,
+        "lugar": f"Municipio {municipio}, {prov}",
+        "provincia_nombre": prov,
+        "centro": r["sigpac"].get("centroide"),
+        "superficie_ha": rec.get("superficie"),
+        "pendiente_media_pct": rec.get("pendiente_media"),
+        "uso_sigpac": uso,
+        "uso_texto": USOS_SIGPAC.get(uso, uso),
+        "regadio": bool(rec.get("coef_regadio")),
+        "geometria": r["sigpac"].get("geojson"),
+        "descartado": r["descartado"],
+        "avisos": r["avisos"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# /analyze
+# ---------------------------------------------------------------------------
 
 @app.get("/analyze")
 def analyze(
-    lat:        float = Query(...,       description="Latitud de la parcela (grados decimales)"),
-    lon:        float = Query(...,       description="Longitud de la parcela (grados decimales)"),
+    referencia: str | None   = Query(None, description="Referencia SIGPAC, p. ej. 47-136-0-0-2-12-2"),
+    lat:        float | None = Query(None, description="Latitud (sin referencia: datos de ejemplo)"),
+    lon:        float | None = Query(None, description="Longitud (sin referencia: datos de ejemplo)"),
     rotacion:   str   = Query("trigo,cebada,trigo", description="Cultivos actuales separados por comas"),
-    riego:      str   = Query("secano",  description="secano o regadio"),
-    prioridad:  str   = Query("ganar",   description="ganar | riesgo | suelo"),
+    riego:      str   = Query("secano", description="secano o regadio"),
+    prioridad:  str   = Query("ganar",  description="ganar | riesgo | suelo"),
+    espera:     float = Query(25, ge=0, le=60, description="Segundos máximos esperando a POWER y SoilGrids"),
 ):
+    if referencia is None and (lat is None or lon is None):
+        raise HTTPException(422, "Hace falta 'referencia' (SIGPAC) o 'lat' y 'lon'.")
+
     parcela = {
-        "lat": lat,
-        "lon": lon,
-        "nombre": f"Parcela ({lat:.4f}, {lon:.4f})",
-        "rotacion_actual": [c.strip() for c in rotacion.split(",")],
+        "rotacion_actual": [c.strip() for c in rotacion.split(",") if c.strip()],
         "riego": riego,
         "prioridad": prioridad,
     }
+    precio_n = _EJEMPLO["economia"]["precio_n"]["valor_eur_kg_n"]
+    extra: dict = {}
 
-    if _PERSONA_A_LISTO:
-        datos  = fetch_datos(lat, lon)
-        suelo  = datos["suelo"]
-        clima  = datos["clima"]
-        origen = "api"
-        aviso  = None
+    if referencia is not None and _servidor is not None:
+        r = _recoger(referencia, espera)
+        if r["descartado"]:
+            return JSONResponse(status_code=422, content={
+                "error": "Recinto no apto para el análisis", "avisos": r["avisos"]})
+        datos = desde_recogida(r["fuentes"])
+        sig = datos["sigpac"] or {}
+        centro = sig.get("centro") or {}
+        prov = PROVINCIAS.get(int(referencia.split("-")[0]), "") if referencia[:1].isdigit() else ""
+        parcela.update({
+            "referencia": sig.get("referencia_sigpac", referencia),
+            "lat": centro.get("lat"),
+            "lon": centro.get("lon"),
+            "nombre": f"Recinto SIGPAC {sig.get('referencia_sigpac', referencia)}",
+            "lugar": prov,
+        })
+        suelo, clima = datos["suelo"], datos["clima"]
+        origen, aviso = "api", None
+        extra = {
+            "sigpac":     sig,
+            "vegetacion": datos["vegetacion"],
+            "lluvia_imerg_mensual_mm": datos["lluvia_imerg_mensual_mm"],
+            "pendientes": datos["pendientes"],
+            "completo":   not datos["pendientes"],
+        }
+        avisos_datos = datos["avisos"]
     else:
-        # Stub: datos de ejemplo del contrato hasta que A entregue
-        suelo  = _EJEMPLO["suelo"]
-        clima  = _EJEMPLO["clima"]
-        origen = "ejemplo"
-        aviso  = "DATOS DE EJEMPLO inventados para desarrollar. No son datos reales de NASA ni SoilGrids."
+        # Sin referencia (o sin la recogida de A): datos de ejemplo del contrato
+        parcela.update({"lat": lat, "lon": lon, "nombre": "Parcela de ejemplo"})
+        suelo, clima = _EJEMPLO["suelo"], _EJEMPLO["clima"]
+        origen, aviso = "ejemplo", _AVISO_EJEMPLO
+        avisos_datos = []
+        if referencia is not None:
+            avisos_datos.append("La recogida de datos no está disponible: se muestran datos de ejemplo.")
 
-    precio_n  = _EJEMPLO["economia"]["precio_n"]["valor_eur_kg_n"]
     resultado = run_motor(parcela, suelo, clima, precio_n_eur_kg=precio_n)
+    resultado["avisos"] = resultado["avisos"] + avisos_datos
 
     return {
-        "origen":        origen,
-        "aviso_origen":  aviso,
-        "parcela":       parcela,
-        "suelo":         suelo,
-        "clima":         clima,
-        "economia":      _EJEMPLO["economia"],
+        "origen":       origen,
+        "aviso_origen": aviso,
+        "parcela":      parcela,
+        "suelo":        suelo,
+        "clima":        clima,
+        "economia":     _EJEMPLO["economia"],
+        **extra,
         **resultado,
     }
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "ok",
-        "persona_a_conectada": _PERSONA_A_LISTO,
-    }
+    return {"status": "ok", "recogida_disponible": _servidor is not None}
