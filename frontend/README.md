@@ -2,7 +2,13 @@
 
 Web estática en HTML, CSS y JavaScript, con Leaflet para el mapa. No hace falta instalar nada.
 
-**Qué hace:** buscar la parcela por dirección, pueblo o coordenadas (buscador de OpenStreetMap), o por comunidad y provincia (Castilla y León y Castilla-La Mancha), o con el GPS del móvil; ajustarla arrastrando la chincheta sobre la foto de satélite; preguntar qué se ha sembrado (trigo, cebada, avena, centeno, triticale, girasol, barbecho...); y enseñar el veredicto, la tabla comparativa por factores, las 40 primaveras, el plan campaña a campaña y el resumen de la tierra.
+**Pantallas (menú de arriba):**
+
+1. **Entrar**: el agricultor escribe la referencia SIGPAC de su parcela (sin contraseña). La web llama a `GET /sigpac` de la API; sin API usa `contrato/sigpac_ejemplo.json` (dos parcelas inventadas: 47-86-12-34 y 37-274-5-120).
+2. **Mi parcela**: mapa de Castilla y León con su provincia resaltada y el recinto dibujado (vuela hasta él), qué ha sembrado, y el resultado: veredicto, tabla por factores, 40 primaveras, plan por campañas y su tierra.
+3. **Comparar parcelas**: busca otra parcela por SIGPAC y compara las dos con la misma rotación.
+
+La parcela se recuerda en el navegador (`localStorage`) hasta pulsar "Cambiar de parcela". `castilla-y-leon.geojson` son los límites de provincias, sacados de es-atlas (licencia MIT). La capa "Límites de parcelas (SIGPAC)" del mapa es el WMS del FEGA (`wms.mapa.gob.es/sigpac/wms`, capa `recinto`) y solo se ve al acercarse mucho.
 
 **Precio del abono:** no lo elige el usuario. Sale de `economia.precio_n` del contrato, con su fuente y fecha.
 

@@ -31,151 +31,148 @@
   </svg>
 
   <header class="barra">
-    <a class="marca" href="#" aria-label="Inicio">
+    <a class="marca" href="#/mi-parcela" aria-label="Inicio">
       <svg class="marca__logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 34V16m0 0c0-5 3.5-8 9-8 0 5-3.5 8-9 8zm0 6c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor"/></svg>
       <span id="nombre-app">Rotasat</span>
     </a>
-    <p class="barra__nota">Datos de clima de NASA y del suelo de tu parcela</p>
+    <nav class="menu" id="menu" aria-label="Menú principal" hidden>
+      <a href="#/mi-parcela" data-vista="parcela">Mi parcela</a>
+      <a href="#/comparar" data-vista="comparar">Comparar parcelas</a>
+    </nav>
+    <div class="sesion" id="sesion" hidden>
+      <span id="sesion-ref"></span>
+      <button type="button" class="btn-texto btn-texto--claro" id="btn-salir">Cambiar de parcela</button>
+    </div>
   </header>
 
   <div id="aviso-ejemplo" class="aviso-ejemplo" role="status" hidden></div>
 
   <main>
-    <!-- 1. UBICAR LA PARCELA -->
-    <section class="bloque bloque--mapa" id="paso-ubicar" aria-labelledby="t-ubicar">
-      <div class="bloque__cabeza">
-        <p class="paso"><span>1</span> de 2</p>
-        <h1 id="t-ubicar">¿Dónde está tu parcela?</h1>
-        <p class="entradilla">Escribe la dirección, el pueblo o el paraje. Después arrastra la chincheta hasta tu parcela en la foto de satélite.</p>
+    <!-- ENTRAR CON LA REFERENCIA SIGPAC -->
+    <section class="vista entrar" id="vista-entrar" aria-labelledby="t-entrar" hidden>
+      <div class="entrar__texto">
+        <h1 id="t-entrar">Entra con tu parcela</h1>
+        <p class="entradilla">Escribe la referencia SIGPAC de tu parcela. La tienes en tu declaración de la PAC o en el visor del SIGPAC.</p>
+        <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
+        <p class="error" id="error-entrar" role="alert" hidden></p>
+        <button type="button" class="btn-texto" id="btn-ejemplo">Probar con una parcela de ejemplo</button>
+        <p class="nota">No hace falta contraseña. Solo usamos la referencia para encontrar tu parcela en el mapa.</p>
+      </div>
+      <div class="entrar__mapa"><div id="mapa-entrar" class="mapa" aria-label="Mapa de Castilla y León"></div></div>
+    </section>
+
+    <!-- MI PARCELA -->
+    <section class="vista" id="vista-parcela" hidden>
+      <div class="parcela-hero">
+        <div id="mapa-parcela" class="mapa" aria-label="Mapa de tu parcela"></div>
+        <aside class="ficha-parcela" id="ficha-parcela" aria-label="Datos de tu parcela"></aside>
       </div>
 
-      <div class="mapa-marco">
-        <div id="mapa" aria-label="Mapa de satélite para ubicar la parcela"></div>
-
-        <div class="buscador" role="search">
-          <form id="form-buscar" class="buscador__fila">
-            <label class="sr" for="campo-buscar">Dirección de la parcela</label>
-            <svg class="ico" aria-hidden="true"><use href="#i-lupa"/></svg>
-            <input id="campo-buscar" type="search" autocomplete="off" placeholder="Ej.: Camino de la Vega, Medina de Rioseco">
-            <button type="submit" class="btn btn--oscuro">Buscar</button>
-          </form>
-          <ul id="sugerencias" class="sugerencias" hidden></ul>
-          <div class="buscador__extra">
-            <button type="button" class="btn-texto" id="btn-gps"><svg class="ico" aria-hidden="true"><use href="#i-gps"/></svg> Estoy en la parcela: usar mi ubicación</button>
-            <div class="zonas">
-              <label class="sr" for="sel-comunidad">Comunidad</label>
-              <select id="sel-comunidad"></select>
-              <label class="sr" for="sel-provincia">Provincia</label>
-              <select id="sel-provincia"></select>
+      <section class="bloque" id="paso-siembra" aria-labelledby="t-siembra">
+        <div class="bloque__cabeza">
+          <h2 id="t-siembra">¿Qué has sembrado en esta parcela?</h2>
+          <p class="entradilla">Con esto comparamos lo que haces ahora con las legumbres que mejor encajan en tu tierra.</p>
+        </div>
+        <form id="formulario" class="cuestionario">
+          <fieldset class="pregunta">
+            <legend>Los últimos tres años</legend>
+            <div class="campanas" id="campanas"></div>
+          </fieldset>
+          <fieldset class="pregunta">
+            <legend>¿Tiene riego?</legend>
+            <div class="opciones">
+              <label class="opcion"><input type="radio" name="riego" value="secano" checked><span>No, es de secano</span></label>
+              <label class="opcion"><input type="radio" name="riego" value="regadio"><span>Sí, es de regadío</span></label>
             </div>
-          </div>
-          <p id="error-buscar" class="error" role="alert" hidden></p>
-        </div>
+          </fieldset>
+          <fieldset class="pregunta">
+            <legend>¿Qué te importa más?</legend>
+            <div class="opciones opciones--grandes">
+              <label class="opcion"><input type="radio" name="prioridad" value="ganar" checked><span><svg class="ico" aria-hidden="true"><use href="#i-euro"/></svg>Ganar más dinero</span></label>
+              <label class="opcion"><input type="radio" name="prioridad" value="riesgo"><span><svg class="ico" aria-hidden="true"><use href="#i-gota"/></svg>Arriesgar lo menos posible</span></label>
+              <label class="opcion"><input type="radio" name="prioridad" value="suelo"><span><svg class="ico" aria-hidden="true"><use href="#i-suelo"/></svg>Cuidar mi tierra</span></label>
+            </div>
+          </fieldset>
+          <p class="error" id="error-form" role="alert" hidden></p>
+          <button type="submit" class="btn btn--principal" id="boton-analizar">Ver qué me conviene sembrar</button>
+        </form>
+      </section>
 
-        <div class="ubicada" id="ubicada" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>
-          <div>
-            <strong id="ubicada-lugar">Parcela marcada</strong>
-            <span id="ubicada-coords"></span>
+      <section class="bloque cargando" id="cargando" hidden aria-live="polite">
+        <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p>Revisando 40 años de clima y el suelo de tu parcela…</p>
+      </section>
+
+      <div id="resultados" hidden>
+        <section class="veredicto" id="veredicto" aria-labelledby="t-veredicto"></section>
+
+        <section class="bloque" aria-labelledby="t-comparar">
+          <div class="bloque__cabeza">
+            <h2 id="t-comparar">Cómo le iría a cada legumbre en tu parcela</h2>
+            <p class="entradilla">Toca una legumbre para ver la explicación completa.</p>
           </div>
-        </div>
+          <div class="tabla-marco"><table class="comparar" id="comparar"></table></div>
+          <div class="detalle" id="detalle" aria-live="polite"></div>
+        </section>
+
+        <section class="bloque" aria-labelledby="t-primaveras">
+          <div class="bloque__cabeza">
+            <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
+            <p class="entradilla">La primavera decide la cosecha en secano. Cada casilla es un año en tu zona, según los satélites de NASA.</p>
+          </div>
+          <div id="primaveras"></div>
+        </section>
+
+        <section class="bloque" aria-labelledby="t-plan">
+          <div class="bloque__cabeza">
+            <h2 id="t-plan">Tu plan, campaña a campaña</h2>
+            <p class="entradilla">Una legumbre un año deja abono gratis para el cereal de los años siguientes.</p>
+          </div>
+          <div class="selector" id="selector-plan" role="tablist" aria-label="Elige el plan"></div>
+          <div class="plan" id="plan"></div>
+          <p class="nota" id="plan-nota"></p>
+        </section>
+
+        <section class="bloque bloque--fino" aria-labelledby="t-tierra">
+          <div class="bloque__cabeza"><h2 id="t-tierra">Tu tierra, en pocas palabras</h2></div>
+          <div class="tierra" id="tierra"></div>
+        </section>
+
+        <section class="acciones">
+          <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
+          <a class="btn btn--claro" href="#/comparar">Comparar con otra parcela</a>
+        </section>
+        <ul class="avisos" id="avisos"></ul>
       </div>
     </section>
 
-    <!-- 2. QUÉ SIEMBRAS -->
-    <section class="bloque" id="paso-siembra" aria-labelledby="t-siembra">
-      <div class="bloque__cabeza">
-        <p class="paso"><span>2</span> de 2</p>
-        <h2 id="t-siembra">Cuéntanos qué siembras</h2>
+    <!-- COMPARAR PARCELAS -->
+    <section class="vista" id="vista-comparar" hidden>
+      <section class="bloque" aria-labelledby="t-otra">
+        <div class="bloque__cabeza">
+          <h1 id="t-otra">Compara tu parcela con otra</h1>
+          <p class="entradilla">Busca otra parcela por su referencia SIGPAC: la de un vecino, una que quieras arrendar o una de tus otras fincas. Usamos lo que has sembrado en la tuya para comparar en igualdad.</p>
+        </div>
+        <div class="comparar-busqueda">
+          <form id="form-otra" class="sigpac" data-prefijo="o" novalidate></form>
+          <p class="error" id="error-otra" role="alert" hidden></p>
+        </div>
+      </section>
+      <section class="bloque cargando" id="cargando-otra" hidden aria-live="polite">
+        <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p>Analizando las dos parcelas…</p>
+      </section>
+      <div id="resultado-comparar" hidden>
+        <div id="mapa-comparar" class="mapa mapa--comparar" aria-label="Mapa con las dos parcelas"></div>
+        <div class="tabla-marco"><table class="duelo" id="duelo"></table></div>
+        <p class="nota" id="nota-comparar"></p>
       </div>
-
-      <form id="formulario" class="cuestionario">
-        <fieldset class="pregunta">
-          <legend>¿Qué has sembrado en esta parcela estos tres años?</legend>
-          <div class="campanas" id="campanas"></div>
-        </fieldset>
-
-        <fieldset class="pregunta">
-          <legend>¿Tiene riego?</legend>
-          <div class="opciones">
-            <label class="opcion"><input type="radio" name="riego" value="secano" checked><span>No, es de secano</span></label>
-            <label class="opcion"><input type="radio" name="riego" value="regadio"><span>Sí, es de regadío</span></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="pregunta">
-          <legend>Para saber qué puedes vender y sembrar</legend>
-          <div class="sino"><span>¿Tienes quien te compre legumbre? (cooperativa, almacén)</span><div class="opciones opciones--mini"><label class="opcion"><input type="radio" name="comprador" value="1" checked><span>Sí</span></label><label class="opcion"><input type="radio" name="comprador" value="0"><span>No</span></label></div></div>
-          <div class="sino"><span>¿Hay algún ganadero cerca que compre forraje?</span><div class="opciones opciones--mini"><label class="opcion"><input type="radio" name="ganado" value="1"><span>Sí</span></label><label class="opcion"><input type="radio" name="ganado" value="0" checked><span>No</span></label></div></div>
-          <div class="sino"><span>¿Puedes sembrar y cosechar legumbre? (máquina propia o alquilada)</span><div class="opciones opciones--mini"><label class="opcion"><input type="radio" name="maquinaria" value="1" checked><span>Sí</span></label><label class="opcion"><input type="radio" name="maquinaria" value="0"><span>No</span></label></div></div>
-        </fieldset>
-
-        <fieldset class="pregunta">
-          <legend>¿Qué te importa más?</legend>
-          <div class="opciones opciones--grandes">
-            <label class="opcion"><input type="radio" name="prioridad" value="ganar" checked><span><svg class="ico" aria-hidden="true"><use href="#i-euro"/></svg>Ganar más dinero</span></label>
-            <label class="opcion"><input type="radio" name="prioridad" value="riesgo"><span><svg class="ico" aria-hidden="true"><use href="#i-gota"/></svg>Arriesgar lo menos posible</span></label>
-            <label class="opcion"><input type="radio" name="prioridad" value="suelo"><span><svg class="ico" aria-hidden="true"><use href="#i-suelo"/></svg>Cuidar mi tierra</span></label>
-          </div>
-        </fieldset>
-
-        <p class="error" id="error-form" role="alert" hidden></p>
-        <button type="submit" class="btn btn--principal" id="boton-analizar">Ver qué me conviene sembrar</button>
-      </form>
     </section>
-
-    <section class="bloque cargando" id="cargando" hidden aria-live="polite">
-      <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <p>Revisando 40 años de clima y el suelo de tu parcela…</p>
-    </section>
-
-    <!-- RESULTADOS -->
-    <div id="resultados" hidden>
-      <section class="veredicto" id="veredicto" aria-labelledby="t-veredicto"></section>
-
-      <section class="bloque" aria-labelledby="t-comparar">
-        <div class="bloque__cabeza">
-          <h2 id="t-comparar">Cómo le iría a cada legumbre en tu parcela</h2>
-          <p class="entradilla">Toca una legumbre para ver la explicación completa.</p>
-        </div>
-        <div class="tabla-marco"><table class="comparar" id="comparar"></table></div>
-        <div class="detalle" id="detalle" aria-live="polite"></div>
-      </section>
-
-      <section class="bloque" aria-labelledby="t-primaveras">
-        <div class="bloque__cabeza">
-          <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
-          <p class="entradilla">La primavera decide la cosecha en secano. Cada casilla es un año en tu zona, según los satélites de NASA.</p>
-        </div>
-        <div id="primaveras"></div>
-      </section>
-
-      <section class="bloque" aria-labelledby="t-plan">
-        <div class="bloque__cabeza">
-          <h2 id="t-plan">Tu plan, campaña a campaña</h2>
-          <p class="entradilla">Una legumbre un año deja abono gratis para el cereal de los años siguientes.</p>
-        </div>
-        <div class="selector" id="selector-plan" role="tablist" aria-label="Elige el plan"></div>
-        <div class="plan" id="plan"></div>
-        <p class="nota" id="plan-nota"></p>
-      </section>
-
-      <section class="bloque bloque--fino" aria-labelledby="t-tierra">
-        <div class="bloque__cabeza"><h2 id="t-tierra">Tu tierra, en pocas palabras</h2></div>
-        <div class="tierra" id="tierra"></div>
-      </section>
-
-      <section class="acciones">
-        <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
-        <button class="btn btn--claro" id="boton-volver">Probar otra parcela</button>
-      </section>
-      <ul class="avisos" id="avisos"></ul>
-    </div>
   </main>
 
   <footer class="pie">
     <p>Proyecto para NASA Space Apps Challenge 2026, reto Field Shift.</p>
-    <p>Clima: NASA POWER. Vegetación: MODIS/HLS. Suelo: SoilGrids (ISRIC). Mapa: OpenStreetMap y Esri.</p>
+    <p>Clima: NASA POWER. Vegetación: MODIS/HLS. Suelo: SoilGrids (ISRIC). Mapa: OpenStreetMap, Esri, SIGPAC (FEGA) y es-atlas.</p>
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

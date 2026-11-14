@@ -90,7 +90,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 48px
 .ubicada .ico { color: var(--trigo); width: 28px; height: 28px; }
 .ubicada strong { display: block; font-size: 1.05rem; }
 .ubicada span { font-size: .88rem; opacity: .85; }
-.chincheta { color: var(--amapola); filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.chincheta { color: var(--amapola); background: none; border: 0; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
 .chincheta svg { width: 44px; height: 44px; }
 
 /* Cuestionario */
@@ -276,3 +276,77 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 48px
   .veredicto h2, .dinero h3 { color: var(--tinta); }
   .bloque, .detalle, .veredicto { break-inside: avoid; }
 }
+
+/* ===== v3: entrada SIGPAC, menú y vistas ===== */
+.barra { flex-wrap: wrap; }
+.menu { display: flex; gap: 4px; margin-right: auto; margin-left: 28px; }
+.menu a { color: #f3f1e6; text-decoration: none; font-weight: 700; padding: 8px 16px; border-radius: 999px; opacity: .85; }
+.menu a:hover { opacity: 1; background: rgba(255,255,255,.08); }
+.menu a[aria-current="page"] { background: #f3f1e6; color: var(--cebada); opacity: 1; }
+.sesion { display: flex; align-items: center; gap: 12px; font-size: .92rem; color: #e6e9dd; }
+.sesion span { font-variant-numeric: tabular-nums; }
+.btn-texto--claro { color: var(--trigo); }
+.mapa { height: 100%; min-height: 420px; background: #c9cfc0; }
+
+.vista { padding-bottom: 8px; }
+.entrar { display: grid; grid-template-columns: minmax(320px, 1fr) 1.1fr; gap: clamp(24px, 4vw, 56px); align-items: stretch; padding: clamp(28px, 5vw, 60px) 0; }
+.entrar__texto h1 { margin-bottom: 12px; }
+.entrar__texto .entradilla { margin-bottom: 24px; }
+.entrar__mapa { border-radius: var(--r-grande); overflow: hidden; border: 1px solid var(--linea); min-height: 520px; }
+.entrar__mapa .mapa { min-height: 520px; }
+
+.sigpac { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); padding: 18px; }
+.sigpac .campo { display: grid; gap: 4px; }
+.sigpac .campo--ancho { grid-column: span 3; }
+.sigpac label { font-size: .92rem; color: var(--tinta-2); font-weight: 700; }
+.sigpac input, .sigpac select { width: 100%; padding: 12px; border: 2px solid var(--linea); border-radius: 10px; background: #fff; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.sigpac input:focus, .sigpac select:focus { border-color: var(--cebada); outline: none; }
+.sigpac details { grid-column: span 3; color: var(--tinta-2); font-size: .95rem; }
+.sigpac details summary { cursor: pointer; font-weight: 700; color: var(--cebada); }
+.sigpac details .extra { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+.sigpac .btn { grid-column: span 3; }
+.sigpac .ayuda-ref { grid-column: span 3; font-size: .88rem; color: var(--tinta-2); }
+
+.parcela-hero { position: relative; margin-top: 24px; border-radius: var(--r-grande); overflow: hidden; border: 1px solid var(--linea); height: min(70vh, 600px); min-height: 460px; }
+.parcela-hero .mapa { height: 100%; }
+.ficha-parcela { position: absolute; z-index: 500; top: 18px; left: 18px; width: min(360px, calc(100% - 36px)); background: var(--papel); border-radius: 18px; padding: 18px 20px; box-shadow: 0 18px 40px -18px rgba(23,34,25,.55); }
+.ficha-parcela h1 { font-size: 1.8rem; margin-bottom: 4px; }
+.ficha-parcela .ref { color: var(--tinta-2); font-variant-numeric: tabular-nums; margin-bottom: 14px; }
+.ficha-parcela dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; }
+.ficha-parcela dt { color: var(--tinta-2); }
+.ficha-parcela dd { margin: 0; font-weight: 700; }
+.ficha-parcela .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.ficha-parcela .btn { padding: 10px 16px; font-size: .95rem; }
+.recinto-etiqueta { background: var(--cebada); color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-family: var(--texto); box-shadow: none; }
+.recinto-etiqueta::before { display: none; }
+
+.como-calculamos { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 12px; font-size: .92rem; }
+.como-calculamos summary { cursor: pointer; font-weight: 700; color: var(--trigo); }
+.como-calculamos ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; opacity: .92; }
+
+.comparar-busqueda { max-width: 760px; }
+.mapa--comparar { height: 380px; border-radius: var(--r-grande); overflow: hidden; border: 1px solid var(--linea); margin: 28px 0 22px; }
+.duelo { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); overflow: hidden; min-width: 620px; }
+.duelo th, .duelo td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.duelo tr:last-child th, .duelo tr:last-child td { border-bottom: 0; }
+.duelo thead th { font-family: var(--slab); font-size: 1.3rem; background: var(--campo); }
+.duelo thead th small { display: block; font-family: var(--texto); font-size: .85rem; color: var(--tinta-2); font-weight: 400; }
+.duelo tbody th { color: var(--tinta-2); font-weight: 700; width: 30%; }
+.duelo td strong { font-size: 1.15rem; }
+.duelo .gana { background: var(--veza-claro); }
+.duelo .gana::after { content: "mejor"; margin-left: 8px; font-size: .75rem; font-weight: 700; color: var(--veza); }
+.marca-a, .marca-b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+.marca-a { background: var(--amapola); } .marca-b { background: var(--cielo); }
+
+@media (max-width: 860px) {
+  .entrar { grid-template-columns: 1fr; }
+  .entrar__mapa, .entrar__mapa .mapa { min-height: 320px; }
+  .menu { order: 3; width: 100%; margin: 8px 0 0; }
+  .sesion { font-size: .85rem; }
+  .parcela-hero { height: auto; display: flex; flex-direction: column; }
+  .parcela-hero .mapa { height: 380px; order: 2; }
+  .ficha-parcela { position: static; width: auto; border-radius: 0; box-shadow: none; order: 1; }
+  .sigpac, .sigpac details .extra { grid-template-columns: 1fr 1fr; }
+  .sigpac .campo--ancho, .sigpac details, .sigpac .btn, .sigpac .ayuda-ref { grid-column: span 2; }
+}
+@media print { .menu, .sesion, .parcela-hero .mapa { display: none !important; } .ficha-parcela { position: static; box-shadow: none; } }

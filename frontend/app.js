@@ -1,12 +1,10 @@
 // Rotasat · interfaz (parte C)
-// Lee el contrato (../contrato/README.md) desde la API de A o desde el ejemplo.
+// Pantallas: entrar con la referencia SIGPAC → mi parcela (análisis) → comparar con otra parcela.
+// Lee el contrato (../contrato/README.md) desde la API de A/B o desde los datos de ejemplo.
 
-const CFG = Object.assign({ API_URL: "", NOMBRE_APP: "Rotasat", CAMPANA_INICIAL: 2026, GEOCODER: "https://nominatim.openstreetmap.org" }, window.CONFIG || {});
+const CFG = Object.assign({ API_URL: "", NOMBRE_APP: "Rotasat", CAMPANA_INICIAL: 2026 }, window.CONFIG || {});
 
-const ZONAS = {
-  "Castilla y León": { centro: [41.75, -4.75], zoom: 7, provincias: { "Ávila": [40.66, -4.70], "Burgos": [42.34, -3.70], "León": [42.60, -5.57], "Palencia": [42.01, -4.53], "Salamanca": [40.97, -5.66], "Segovia": [40.95, -4.12], "Soria": [41.76, -2.46], "Valladolid": [41.65, -4.72], "Zamora": [41.50, -5.74] } },
-  "Castilla-La Mancha": { centro: [39.55, -3.00], zoom: 7, provincias: { "Albacete": [38.99, -1.86], "Ciudad Real": [38.99, -3.93], "Cuenca": [40.07, -2.14], "Guadalajara": [40.63, -3.17], "Toledo": [39.86, -4.03] } }
-};
+const PROVINCIAS = { 5: "Ávila", 9: "Burgos", 24: "León", 34: "Palencia", 37: "Salamanca", 40: "Segovia", 42: "Soria", 47: "Valladolid", 49: "Zamora" };
 
 const CULTIVOS = [["trigo", "Trigo blando"], ["trigo_duro", "Trigo duro"], ["cebada", "Cebada"], ["avena", "Avena"], ["centeno", "Centeno"], ["triticale", "Triticale"], ["girasol", "Girasol"], ["barbecho", "Barbecho (descanso)"]];
 const NOMBRES = Object.fromEntries([...CULTIVOS, ["guisante", "Guisante"], ["lenteja", "Lenteja"], ["garbanzo", "Garbanzo"], ["yeros", "Yeros"], ["veza_avena", "Veza-avena"], ["altramuz", "Altramuz"], ["habas", "Habas"]]);
@@ -33,7 +31,8 @@ const TIPS = {
   mo: "La materia orgánica es lo que hace la tierra más esponjosa y fértil. Las legumbres ayudan a subirla."
 };
 
-const estado = { mapa: null, marcador: null, lat: null, lon: null, lugar: "", datos: null, seleccion: null, plan: null };
+const estado = { parcela: null, lugar: "", datos: null, seleccion: null, plan: null, mapas: {}, capas: {} };
+const SIN_MOVIMIENTO = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- utilidades ----------
 const $ = (s) => document.querySelector(s);
@@ -44,169 +43,290 @@ const nombre = (c) => NOMBRES[c] || (c.charAt(0).toUpperCase() + c.slice(1).repl
 const ico = (id, cls = "ico") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const tip = (clave) => `<button type="button" class="que-es" aria-label="¿Qué es esto?" data-texto="${esc(TIPS[clave])}">?</button>`;
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const refTexto = (r) => [r.provincia, r.municipio, r.agregado, r.zona, r.poligono, r.parcela, r.recinto].join(" · ");
 
-// ---------- 1. mapa y búsqueda ----------
-function iniciarMapa() {
-  const mapa = L.map("mapa", { zoomControl: false }).setView([41.0, -4.2], 6);
+// ---------- sesión (sin contraseña: solo la referencia SIGPAC) ----------
+function guardarParcela(p) { estado.parcela = p; try { localStorage.setItem("rotasat.parcela", JSON.stringify(p)); } catch { /* sin almacenamiento */ } }
+function leerParcela() { try { return JSON.parse(localStorage.getItem("rotasat.parcela") || "null"); } catch { return null; } }
+function salir() {
+  estado.parcela = null; estado.datos = null;
+  try { localStorage.removeItem("rotasat.parcela"); } catch { /* nada */ }
+  $("#resultados").hidden = true; $("#resultado-comparar").hidden = true;
+  location.hash = "#/entrar";
+}
+
+// ---------- SIGPAC ----------
+function construirFormSigpac(form, texto) {
+  const p = form.dataset.prefijo;
+  form.innerHTML = `
+    <div class="campo campo--ancho"><label for="${p}-provincia">Provincia</label>
+      <select id="${p}-provincia" name="provincia" required><option value="">Elige la provincia</option>${Object.entries(PROVINCIAS).map(([c, n]) => `<option value="${c}">${String(c).padStart(2, "0")} · ${esc(n)}</option>`).join("")}</select></div>
+    <div class="campo"><label for="${p}-municipio">Municipio</label><input id="${p}-municipio" name="municipio" inputmode="numeric" pattern="[0-9]*" required></div>
+    <div class="campo"><label for="${p}-poligono">Polígono</label><input id="${p}-poligono" name="poligono" inputmode="numeric" pattern="[0-9]*" required></div>
+    <div class="campo"><label for="${p}-parcela">Parcela</label><input id="${p}-parcela" name="parcela" inputmode="numeric" pattern="[0-9]*" required></div>
+    <details><summary>Agregado, zona y recinto (si los sabes)</summary><div class="extra">
+      <div class="campo"><label for="${p}-agregado">Agregado</label><input id="${p}-agregado" name="agregado" inputmode="numeric" value="0"></div>
+      <div class="campo"><label for="${p}-zona">Zona</label><input id="${p}-zona" name="zona" inputmode="numeric" value="0"></div>
+      <div class="campo"><label for="${p}-recinto">Recinto</label><input id="${p}-recinto" name="recinto" inputmode="numeric" value="1"></div>
+    </div></details>
+    <p class="ayuda-ref">Ejemplo: provincia 47, municipio 86, polígono 12, parcela 34.</p>
+    <button type="submit" class="btn btn--principal">${esc(texto)}</button>`;
+}
+
+function leerFormSigpac(form) {
+  const v = (n) => form.elements[n].value.trim();
+  const faltan = ["provincia", "municipio", "poligono", "parcela"].filter((n) => !/^\d+$/.test(v(n)));
+  const etiquetas = { provincia: "provincia", municipio: "municipio", poligono: "polígono", parcela: "parcela" };
+  if (faltan.length) throw new Error(`Rellena con números: ${faltan.map((x) => etiquetas[x]).join(", ")}.`);
+  const n = (x, def) => (/^\d+$/.test(v(x)) ? Number(v(x)) : def);
+  return { provincia: n("provincia"), municipio: n("municipio"), agregado: n("agregado", 0), zona: n("zona", 0), poligono: n("poligono"), parcela: n("parcela"), recinto: n("recinto", 1) };
+}
+
+async function buscarSigpac(ref) {
+  if (CFG.API_URL) {
+    const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac?${new URLSearchParams(ref)}`);
+    if (r.status === 404) throw new Error("No existe esa parcela en el SIGPAC. Revisa los números.");
+    if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
+    return r.json();
+  }
+  const r = await fetch("../contrato/sigpac_ejemplo.json");
+  const j = await r.json();
+  const p = j.parcelas.find((x) => ["provincia", "municipio", "poligono", "parcela"].every((k) => x.referencia[k] === ref[k]));
+  if (!p) throw new Error("Con los datos de ejemplo solo existen dos parcelas: 47 · 86 · polígono 12 · parcela 34 (Valladolid) y 37 · 274 · polígono 5 · parcela 120 (Salamanca). Cuando esté conectada la API funcionará cualquier referencia.");
+  return { ...p, origen: "ejemplo" };
+}
+
+// ---------- mapas ----------
+let provinciasPromesa = null;
+const cargarProvincias = () => (provinciasPromesa ||= fetch("castilla-y-leon.geojson").then((r) => r.json()));
+
+function crearMapa(id) {
+  if (estado.mapas[id]) return estado.mapas[id];
+  const mapa = L.map(id, { zoomControl: false, attributionControl: true }).setView([41.75, -4.75], 7);
   const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" });
   const nombresSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
   const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
-  const conNombres = L.layerGroup([satelite, nombresSat]).addTo(mapa);
-  L.control.layers({ "Satélite": conNombres, "Mapa de carreteras": calles }, null, { position: "topright" }).addTo(mapa);
+  const recintos = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.3.0", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
+  const base = L.layerGroup([satelite, nombresSat]).addTo(mapa);
+  recintos.addTo(mapa);
+  L.control.layers({ "Satélite": base, "Mapa de carreteras": calles }, { "Límites de parcelas (SIGPAC)": recintos }, { position: "topright" }).addTo(mapa);
   L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
-  mapa.on("click", (e) => ponerChincheta(e.latlng.lat, e.latlng.lng, true));
-  estado.mapa = mapa;
+  estado.mapas[id] = mapa;
+  return mapa;
 }
 
-function ponerChincheta(lat, lon, buscarNombre) {
-  estado.lat = lat; estado.lon = lon;
-  if (!estado.marcador) {
-    const icono = L.divIcon({ className: "chincheta", html: ico("i-pin"), iconSize: [44, 44], iconAnchor: [22, 42] });
-    estado.marcador = L.marker([lat, lon], { draggable: true, icon: icono, keyboard: true, title: "Tu parcela (arrástrala para ajustar)" }).addTo(estado.mapa);
-    estado.marcador.on("dragend", () => { const p = estado.marcador.getLatLng(); ponerChincheta(p.lat, p.lng, true); });
-  } else estado.marcador.setLatLng([lat, lon]);
-  $("#ubicada").hidden = false;
-  $("#ubicada-coords").textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)} · Arrastra la chincheta para ajustar`;
-  $("#error-form").hidden = true;
-  if (buscarNombre) nombrarLugar(lat, lon);
-  else $("#ubicada-lugar").textContent = estado.lugar || "Parcela marcada";
+async function pintarCastilla(id, codigoResaltado) {
+  const mapa = crearMapa(id);
+  const geo = await cargarProvincias();
+  if (estado.capas[id]) estado.capas[id].remove();
+  const anillos = [];
+  geo.features.forEach((f) => {
+    const polis = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    polis.forEach((pol) => anillos.push(pol[0].map(([x, y]) => [y, x])));
+  });
+  const mundo = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+  const mascara = L.polygon([mundo, ...anillos], { stroke: false, fillColor: "#172219", fillOpacity: 0.55, interactive: false });
+  const provincias = L.geoJSON(geo, {
+    style: (f) => {
+      const si = Number(f.properties.codigo) === Number(codigoResaltado);
+      return { color: si ? "#c28f22" : "#f3f1e6", weight: si ? 3 : 1.2, opacity: 0.9, fillColor: "#c28f22", fillOpacity: si ? 0.12 : 0 };
+    },
+    onEachFeature: (f, capa) => capa.bindTooltip(f.properties.nombre, { sticky: true, direction: "top" })
+  });
+  estado.capas[id] = L.layerGroup([mascara, provincias]).addTo(mapa);
+  return { mapa, provincias };
 }
 
-let ultimaInversa = 0;
-async function nombrarLugar(lat, lon) {
-  const id = ++ultimaInversa;
-  $("#ubicada-lugar").textContent = "Parcela marcada";
-  await esperar(700); // respeta el límite de 1 petición por segundo del buscador
-  if (id !== ultimaInversa) return;
-  try {
-    const r = await fetch(`${CFG.GEOCODER}/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&accept-language=es`);
-    const j = await r.json();
-    const a = j.address || {};
-    const pueblo = a.village || a.town || a.city || a.municipality || a.hamlet || "";
-    const prov = a.province || a.state_district || a.state || "";
-    estado.lugar = [pueblo, prov].filter(Boolean).join(", ");
-    if (id === ultimaInversa) $("#ubicada-lugar").textContent = estado.lugar ? `Parcela en ${estado.lugar}` : "Parcela marcada";
-  } catch { /* sin nombre: no pasa nada */ }
+function dibujarRecinto(mapa, parcela, color, etiqueta) {
+  const capa = L.geoJSON(parcela.geometria, { style: { color, weight: 3, fillColor: color, fillOpacity: 0.18 } });
+  const c = parcela.centro;
+  const marca = L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:${color}">${ico("i-pin")}</span>`, iconSize: [44, 44], iconAnchor: [22, 42] }), title: etiqueta, keyboard: false });
+  marca.bindTooltip(etiqueta, { permanent: true, direction: "right", offset: [14, -22], className: "recinto-etiqueta" });
+  return L.layerGroup([capa, marca]).addTo(mapa);
 }
 
-async function buscar(ev) {
+// ---------- pantallas ----------
+const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela", "#/comparar": "comparar" };
+
+async function enrutar() {
+  let vista = VISTAS[location.hash] || (estado.parcela ? "parcela" : "entrar");
+  if (!estado.parcela && vista !== "entrar") { location.hash = "#/entrar"; return; }
+  document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${vista}`));
+  const conSesion = Boolean(estado.parcela) && vista !== "entrar";
+  $("#menu").hidden = !conSesion; $("#sesion").hidden = !conSesion;
+  document.querySelectorAll("#menu a").forEach((a) => (a.dataset.vista === vista ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (conSesion) $("#sesion-ref").textContent = `SIGPAC ${refTexto(estado.parcela.referencia)}`;
+  avisoEjemplo();
+  window.scrollTo(0, 0);
+  if (vista === "entrar") await mostrarEntrar();
+  if (vista === "parcela") await mostrarParcela();
+  if (vista === "comparar") { const m = crearMapa("mapa-comparar"); setTimeout(() => m.invalidateSize(), 50); }
+}
+
+function avisoEjemplo() {
+  const ej = (estado.parcela?.origen === "ejemplo") || (estado.datos?.origen === "ejemplo");
+  const av = $("#aviso-ejemplo");
+  av.hidden = !ej || !estado.parcela;
+  av.textContent = "Estás viendo parcelas y datos de ejemplo inventados. Cuando esté conectada la API saldrán los datos reales.";
+}
+
+async function mostrarEntrar() {
+  const { mapa } = await pintarCastilla("mapa-entrar", null);
+  setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds([[40.08, -7.08], [43.24, -1.77]]); }, 30);
+}
+
+async function entrar(ev) {
   ev.preventDefault();
-  const q = $("#campo-buscar").value.trim();
-  const err = $("#error-buscar"); err.hidden = true;
-  const lista = $("#sugerencias"); lista.hidden = true; lista.innerHTML = "";
-  if (!q) { err.textContent = "Escribe una dirección, un pueblo o unas coordenadas."; err.hidden = false; return; }
-  const coords = q.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
-  if (coords) {
-    const lat = parseFloat(coords[1].replace(",", ".")), lon = parseFloat(coords[2].replace(",", "."));
-    estado.mapa.setView([lat, lon], 16); ponerChincheta(lat, lon, true); return;
-  }
+  const err = $("#error-entrar"); err.hidden = true;
+  const boton = ev.target.querySelector("button[type=submit]");
   try {
-    const r = await fetch(`${CFG.GEOCODER}/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=es&limit=6&addressdetails=1&accept-language=es`);
-    const res = await r.json();
-    if (!res.length) { err.textContent = "No encontramos esa dirección. Prueba solo con el nombre del pueblo y luego mueve la chincheta."; err.hidden = false; return; }
-    lista.innerHTML = res.map((x, i) => {
-      const partes = x.display_name.split(", ");
-      return `<li><button type="button" data-i="${i}">${ico("i-pin")}<span>${esc(partes.slice(0, 2).join(", "))}<small>${esc(partes.slice(2, 5).join(", "))}</small></span></button></li>`;
-    }).join("");
-    lista.hidden = false;
-    lista.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-      const x = res[Number(b.dataset.i)];
-      const lat = Number(x.lat), lon = Number(x.lon);
-      estado.mapa.setView([lat, lon], 16);
-      lista.hidden = true;
-      const a = x.address || {};
-      estado.lugar = [a.village || a.town || a.city || a.municipality || x.name, a.province || a.state].filter(Boolean).join(", ");
-      ponerChincheta(lat, lon, false);
-    }));
-  } catch {
-    err.textContent = "El buscador no responde ahora mismo. Marca la parcela haciendo clic en el mapa.";
-    err.hidden = false;
-  }
+    const ref = leerFormSigpac(ev.target);
+    boton.disabled = true; boton.textContent = "Buscando tu parcela…";
+    const p = await buscarSigpac(ref);
+    guardarParcela(p);
+    estado.datos = null; $("#resultados").hidden = true;
+    location.hash = "#/mi-parcela";
+  } catch (e) {
+    err.textContent = e.message; err.hidden = false;
+  } finally { boton.disabled = false; boton.textContent = "Entrar"; }
 }
 
-function usarGPS() {
-  const err = $("#error-buscar");
-  if (!navigator.geolocation) { err.textContent = "Este dispositivo no puede dar tu ubicación."; err.hidden = false; return; }
-  navigator.geolocation.getCurrentPosition(
-    (p) => { estado.mapa.setView([p.coords.latitude, p.coords.longitude], 17); ponerChincheta(p.coords.latitude, p.coords.longitude, true); },
-    () => { err.textContent = "No hemos podido saber tu ubicación. Da permiso de ubicación al navegador o busca la dirección."; err.hidden = false; },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+async function mostrarParcela() {
+  const p = estado.parcela;
+  estado.lugar = p.lugar;
+  $("#ficha-parcela").innerHTML = `
+    <h1>Tu parcela</h1>
+    <p class="ref">SIGPAC ${esc(refTexto(p.referencia))}</p>
+    <dl>
+      <dt>Dónde</dt><dd>${esc(p.lugar)}</dd>
+      <dt>Superficie</dt><dd>${num(p.superficie_ha)} ha</dd>
+      <dt>Uso</dt><dd>${esc(p.uso_texto || p.uso_sigpac || "")}</dd>
+      <dt>Riego</dt><dd>${p.regadio ? "Regadío" : "Secano"}</dd>
+    </dl>
+    <div class="botones">
+      <button type="button" class="btn btn--oscuro" id="btn-acercar">Ver mi parcela de cerca</button>
+      <button type="button" class="btn btn--claro" id="btn-region">Ver Castilla y León</button>
+    </div>`;
+  document.querySelector(`#formulario input[name=riego][value=${p.regadio ? "regadio" : "secano"}]`).checked = true;
+  const { mapa } = await pintarCastilla("mapa-parcela", p.referencia.provincia);
+  if (estado.capas.recinto) estado.capas.recinto.remove();
+  estado.capas.recinto = dibujarRecinto(mapa, p, "#b83a2c", "Tu parcela");
+  const limites = L.geoJSON(p.geometria).getBounds();
+  const hueco = window.innerWidth > 860 ? { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] } : { padding: [30, 30] };
+  const acercar = () => mapa.flyToBounds(limites, { maxZoom: 17, duration: SIN_MOVIMIENTO ? 0 : 1.6, ...hueco });
+  const region = () => mapa.flyToBounds([[40.08, -7.08], [43.24, -1.77]], { duration: SIN_MOVIMIENTO ? 0 : 1.2 });
+  $("#btn-acercar").onclick = acercar; $("#btn-region").onclick = region;
+  setTimeout(() => {
+    mapa.invalidateSize();
+    mapa.fitBounds([[40.08, -7.08], [43.24, -1.77]]);
+    if (!estado.datos) setTimeout(acercar, SIN_MOVIMIENTO ? 0 : 900);
+  }, 30);
 }
 
-function iniciarZonas() {
-  const sc = $("#sel-comunidad"), sp = $("#sel-provincia");
-  sc.innerHTML = `<option value="">Comunidad</option>` + Object.keys(ZONAS).map((z) => `<option>${esc(z)}</option>`).join("");
-  sp.innerHTML = `<option value="">Provincia</option>`;
-  sc.addEventListener("change", () => {
-    const z = ZONAS[sc.value];
-    sp.innerHTML = `<option value="">Provincia</option>` + (z ? Object.keys(z.provincias).map((p) => `<option>${esc(p)}</option>`).join("") : "");
-    if (z) estado.mapa.setView(z.centro, z.zoom);
-  });
-  sp.addEventListener("change", () => {
-    const z = ZONAS[sc.value]; if (!z || !sp.value) return;
-    estado.mapa.setView(z.provincias[sp.value], 10);
-  });
-}
-
-// ---------- 2. cuestionario ----------
+// ---------- análisis ----------
 function iniciarCampanas() {
-  const anioFin = CFG.CAMPANA_INICIAL; // la última campaña cerrada termina en este año
+  const fin = CFG.CAMPANA_INICIAL;
   const def = ["trigo", "cebada", "trigo"];
   $("#campanas").innerHTML = [0, 1, 2].map((i) => {
-    const a = anioFin - 3 + i;
+    const a = fin - 3 + i;
     return `<div class="campana"><label for="rot${i}">Campaña ${a}-${String(a + 1).slice(2)}</label>
       <select id="rot${i}" name="rot${i}">${CULTIVOS.map(([v, t]) => `<option value="${v}" ${v === def[i] ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
   }).join("");
 }
 
-function leerFormulario() {
+function leerRotacion() {
   const f = $("#formulario");
-  return {
-    lat: estado.lat, lon: estado.lon,
-    rotacion: [f.rot0.value, f.rot1.value, f.rot2.value],
-    riego: f.riego.value, comprador: f.comprador.value, ganado: f.ganado.value,
-    maquinaria: f.maquinaria.value, prioridad: f.prioridad.value
-  };
+  return { rotacion: [f.rot0.value, f.rot1.value, f.rot2.value], riego: f.riego.value, prioridad: f.prioridad.value };
 }
 
-async function cargarDatos(p) {
+async function cargarAnalisis(parcela, r) {
   if (CFG.API_URL) {
-    const q = new URLSearchParams({ ...p, rotacion: p.rotacion.join(",") });
-    const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
-    if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
-    return r.json();
+    const q = new URLSearchParams({ lat: parcela.centro.lat, lon: parcela.centro.lon, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
+    const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
+    if (!resp.ok) throw new Error(`el servidor respondió ${resp.status}`);
+    return resp.json();
   }
-  const r = await fetch("../contrato/ejemplo.json");
-  if (!r.ok) throw new Error("no se encuentran los datos de ejemplo");
-  const d = await r.json();
-  d.rotacion_actual.cultivos = p.rotacion; // en el ejemplo, refleja lo que ha elegido el agricultor
+  const resp = await fetch(`../contrato/${parcela.analisis || "ejemplo.json"}`);
+  if (!resp.ok) throw new Error("no se encuentran los datos de ejemplo");
+  const d = await resp.json();
+  d.rotacion_actual.cultivos = r.rotacion;
   return d;
 }
 
 async function analizar(ev) {
   ev.preventDefault();
-  const err = $("#error-form");
-  if (estado.lat === null) {
-    err.textContent = "Primero marca tu parcela en el mapa (paso 1).";
-    err.hidden = false;
-    $("#paso-ubicar").scrollIntoView({ behavior: "smooth" });
-    return;
-  }
-  err.hidden = true;
+  const err = $("#error-form"); err.hidden = true;
   $("#cargando").hidden = false; $("#resultados").hidden = true;
-  $("#cargando").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#cargando").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "center" });
   try {
-    const p = leerFormulario();
-    const [d] = await Promise.all([cargarDatos(p), esperar(900)]);
+    const [d] = await Promise.all([cargarAnalisis(estado.parcela, leerRotacion()), esperar(900)]);
     estado.datos = d;
     pintar(d);
+    avisoEjemplo();
     $("#resultados").hidden = false;
-    $("#veredicto").scrollIntoView({ behavior: "smooth" });
+    $("#veredicto").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
   } catch (e) {
     err.textContent = `No hemos podido analizar la parcela: ${e.message}. Inténtalo de nuevo en un momento.`;
     err.hidden = false;
   } finally { $("#cargando").hidden = true; }
+}
+
+// ---------- comparar con otra parcela ----------
+function resumen(d) {
+  const c = d.clima, n = c.anios.length, corte = Math.max(0, n - 15);
+  const seca = c.umbral_primavera_seca_mm ?? 120;
+  const top = d.ranking?.[0];
+  const dif = top ? valor(top, d) - d.rotacion_actual.valor_eur_ha_3c : 0;
+  return {
+    secas: Math.round((c.lluvia_primavera_mm.slice(corte).filter((v) => v < seca).length / (n - corte)) * 100),
+    calor: Math.round((c.dias_calor_mayo_30.slice(corte).filter((v) => v > 3).length / (n - corte)) * 100),
+    lluvia: c.resumen.lluvia_primavera_media_15,
+    mejor: top && dif > 0 ? nombre(top.cultivo) : "Seguir con su rotación",
+    gana: Math.max(0, dif),
+    buenos: top ? top.anios_buenos_15 : null,
+    tierra: `${d.suelo.calizo ? "Caliza" : d.suelo.ph < 6.5 ? "Ácida" : "Neutra"} (pH ${num(d.suelo.ph)}), ${d.suelo.textura}`
+  };
+}
+
+async function comparar(ev) {
+  ev.preventDefault();
+  const err = $("#error-otra"); err.hidden = true;
+  $("#resultado-comparar").hidden = true;
+  try {
+    const ref = leerFormSigpac(ev.target);
+    $("#cargando-otra").hidden = false;
+    const otra = await buscarSigpac(ref);
+    const r = leerRotacion();
+    const [da, db] = await Promise.all([cargarAnalisis(estado.parcela, r), cargarAnalisis(otra, r), esperar(700)]);
+    const a = resumen(da), b = resumen(db);
+    const fila = (t, va, vb, mejor) => {
+      const ca = mejor === "a" ? "gana" : "", cb = mejor === "b" ? "gana" : "";
+      return `<tr><th scope="row">${esc(t)}</th><td class="${ca}"><strong>${va}</strong></td><td class="${cb}"><strong>${vb}</strong></td></tr>`;
+    };
+    const menor = (x, y) => (x < y ? "a" : y < x ? "b" : ""), mayor = (x, y) => (x > y ? "a" : y > x ? "b" : "");
+    $("#duelo").innerHTML = `
+      <thead><tr><th></th><th><span class="marca-a"></span>Tu parcela<small>${esc(estado.parcela.lugar)} · ${num(estado.parcela.superficie_ha)} ha</small></th><th><span class="marca-b"></span>La otra parcela<small>${esc(otra.lugar)} · ${num(otra.superficie_ha)} ha</small></th></tr></thead>
+      <tbody>
+        ${fila("Mejor legumbre para meter", esc(a.mejor), esc(b.mejor), "")}
+        ${fila("Lo que ganaría con ella (3 campañas)", `+${eur(a.gana)}/ha`, `+${eur(b.gana)}/ha`, mayor(a.gana, b.gana))}
+        ${fila("Años buenos recientes de esa legumbre", a.buenos !== null ? `${a.buenos} de 15` : "—", b.buenos !== null ? `${b.buenos} de 15` : "—", mayor(a.buenos ?? 0, b.buenos ?? 0))}
+        ${fila("Primaveras secas en los últimos 15 años", `${a.secas} %`, `${b.secas} %`, menor(a.secas, b.secas))}
+        ${fila("Mayos con más de 3 días de calor fuerte", `${a.calor} %`, `${b.calor} %`, menor(a.calor, b.calor))}
+        ${fila("Lluvia media de primavera (15 años)", `${num(a.lluvia, 0)} mm`, `${num(b.lluvia, 0)} mm`, mayor(a.lluvia, b.lluvia))}
+        ${fila("Tipo de tierra", esc(a.tierra), esc(b.tierra), "")}
+      </tbody>`;
+    $("#nota-comparar").textContent = `Las dos parcelas se comparan con lo que has sembrado en la tuya: ${r.rotacion.map(nombre).join(" → ")}. "Mejor" marca la parcela que sale mejor en cada fila.` + ((da.origen === "ejemplo" || db.origen === "ejemplo") ? " Datos de ejemplo inventados." : "");
+    $("#resultado-comparar").hidden = false;
+    const mapa = crearMapa("mapa-comparar");
+    await pintarCastilla("mapa-comparar", null);
+    if (estado.capas.duelo) estado.capas.duelo.remove();
+    estado.capas.duelo = L.layerGroup([dibujarRecinto(mapa, estado.parcela, "#b83a2c", "Tu parcela"), dibujarRecinto(mapa, otra, "#2f6e99", "La otra parcela")]);
+    const limites = L.geoJSON(estado.parcela.geometria).getBounds().extend(L.geoJSON(otra.geometria).getBounds());
+    setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(limites, { padding: [60, 60], maxZoom: 15 }); }, 30);
+    $("#resultado-comparar").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
+  } catch (e) {
+    err.textContent = e.message; err.hidden = false;
+  } finally { $("#cargando-otra").hidden = true; }
 }
 
 // ---------- 3. resultados ----------
@@ -266,6 +386,12 @@ function pintarVeredicto(d) {
       <p class="sub">Euros por hectárea, sumando el abono que ahorras</p>
       ${filas.map((f) => `<div class="barra-eur ${f.c}"><span>${esc(f.n)}</span><div class="barra-eur__pista"><div class="barra-eur__relleno" style="width:${(f.v / max) * 100}%"></div></div><strong>${eur(f.v)}</strong></div>`).join("")}
       <p class="precio-n">Abono nitrogenado a <strong>${num(precioN(d), 2)} €/kg de nitrógeno</strong>${pn ? ` (${esc(pn.producto)} a ${num(pn.precio_producto_eur_t, 0)} €/t, ${esc(pn.tipo.charAt(0).toLowerCase() + pn.tipo.slice(1))}). Fuente: ${pn.url ? `<a href="${esc(pn.url)}" target="_blank" rel="noopener">${esc(pn.fuente)}</a>` : esc(pn.fuente)}.` : "."}${esc(eq)}</p>
+      <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
+        <li>Primero quitamos las legumbres que no aguantan tu tierra (pH, cal, encharcamiento).</li>
+        <li>Con 40 años de clima de NASA contamos los años en que cada una habría ido mal por sequía, calor o heladas. Los últimos 15 años cuentan la mitad, para reflejar el clima de ahora.</li>
+        <li>Calculamos los euros de 3 campañas: cosecha × precio − costes + el abono que ahorra el cereal siguiente + la ayuda de la PAC por rotar.</li>
+        <li>Ordenamos según lo que te importa: ganar más (euros), arriesgar menos (pesan más los años buenos) o cuidar tu tierra (pesa la materia orgánica).</li>
+      </ol></details>
     </div>`;
 }
 
@@ -449,14 +575,44 @@ function iniciarAyudas() {
   });
 }
 
+
+// ---------- globos de ayuda ----------
+function iniciarAyudas() {
+  const globo = document.createElement("div");
+  globo.className = "globo"; globo.hidden = true; document.body.appendChild(globo);
+  document.addEventListener("pointerover", (e) => {
+    const t = e.target.closest("[data-globo]");
+    if (!t) { globo.hidden = true; return; }
+    const r = t.getBoundingClientRect();
+    globo.textContent = t.dataset.globo; globo.hidden = false;
+    globo.style.left = `${r.left + r.width / 2}px`; globo.style.top = `${r.top}px`;
+  });
+  document.addEventListener("click", (e) => {
+    const q = e.target.closest(".que-es");
+    document.querySelectorAll('.que-es[data-abierto="true"]').forEach((x) => { if (x !== q) x.dataset.abierto = "false"; });
+    if (q) q.dataset.abierto = q.dataset.abierto === "true" ? "false" : "true";
+  });
+}
+
 // ---------- arranque ----------
 document.addEventListener("DOMContentLoaded", () => {
   document.title = `${CFG.NOMBRE_APP} · Qué legumbre sembrar en tu parcela`;
   $("#nombre-app").textContent = CFG.NOMBRE_APP;
-  iniciarMapa(); iniciarZonas(); iniciarCampanas(); iniciarAyudas();
-  $("#form-buscar").addEventListener("submit", buscar);
-  $("#btn-gps").addEventListener("click", usarGPS);
+  construirFormSigpac($("#form-entrar"), "Entrar");
+  construirFormSigpac($("#form-otra"), "Comparar con mi parcela");
+  iniciarCampanas(); iniciarAyudas();
+  $("#form-entrar").addEventListener("submit", entrar);
+  $("#form-otra").addEventListener("submit", comparar);
   $("#formulario").addEventListener("submit", analizar);
+  $("#e-provincia").addEventListener("change", (e) => pintarCastilla("mapa-entrar", e.target.value || null));
+  $("#btn-ejemplo").addEventListener("click", () => {
+    const f = $("#form-entrar");
+    Object.entries({ provincia: 47, municipio: 86, poligono: 12, parcela: 34 }).forEach(([k, v]) => (f.elements[k].value = v));
+    f.requestSubmit();
+  });
+  $("#btn-salir").addEventListener("click", salir);
   $("#boton-imprimir").addEventListener("click", () => window.print());
-  $("#boton-volver").addEventListener("click", () => { $("#resultados").hidden = true; $("#paso-ubicar").scrollIntoView({ behavior: "smooth" }); });
+  estado.parcela = leerParcela();
+  window.addEventListener("hashchange", enrutar);
+  enrutar();
 });
