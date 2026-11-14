@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rotasat · Qué leguminosa meter en tu rotación</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__marca">
+      <span class="logo" aria-hidden="true">◐</span>
+      <div>
+        <h1 id="nombre-app">Rotasat</h1>
+        <p class="cabecera__lema">Qué leguminosa meter en tu rotación de cereal, con 40 años de datos de NASA</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="aviso" role="note">
+    Herramienta de apoyo a la decisión: no sustituye al agricultor ni al técnico.
+  </div>
+  <div id="aviso-ejemplo" class="aviso aviso--ejemplo" hidden></div>
+
+  <main class="contenedor">
+    <!-- PASO 1: parcela y preguntas -->
+    <section class="paso" id="paso-entrada">
+      <h2><span class="paso__num">1</span> Tu parcela</h2>
+      <div class="entrada">
+        <div class="entrada__mapa">
+          <div id="mapa" aria-label="Mapa para marcar la parcela"></div>
+          <p class="ayuda">Haz clic en el mapa para marcar tu parcela, o prueba una de ejemplo:</p>
+          <div class="presets" id="presets"></div>
+          <p class="coords">Parcela: <strong id="coords-texto">sin marcar</strong></p>
+        </div>
+
+        <form class="entrada__form" id="formulario">
+          <fieldset>
+            <legend>¿Qué siembras ahora? (en orden, 3 campañas)</legend>
+            <div class="rotacion-actual">
+              <select name="rot1" aria-label="Campaña 1"><option>trigo</option><option>cebada</option></select>
+              <span>→</span>
+              <select name="rot2" aria-label="Campaña 2"><option>trigo</option><option selected>cebada</option></select>
+              <span>→</span>
+              <select name="rot3" aria-label="Campaña 3"><option selected>trigo</option><option>cebada</option></select>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Tipo de parcela</legend>
+            <label class="radio"><input type="radio" name="riego" value="secano" checked> Secano</label>
+            <label class="radio"><input type="radio" name="riego" value="regadio"> Regadío</label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Restricciones</legend>
+            <label class="check"><input type="checkbox" name="comprador" checked> Tengo quien me compre legumbre (cooperativa, almacén)</label>
+            <label class="check"><input type="checkbox" name="ganado"> Tengo ganadero o comprador de forraje cerca</label>
+            <label class="check"><input type="checkbox" name="maquinaria" checked> Puedo sembrar y cosechar leguminosa (propia o contratada)</label>
+          </fieldset>
+
+          <fieldset>
+            <legend>¿Qué te importa más?</legend>
+            <label class="radio"><input type="radio" name="prioridad" value="ganar" checked> Ganar más</label>
+            <label class="radio"><input type="radio" name="prioridad" value="riesgo"> Arriesgar menos</label>
+            <label class="radio"><input type="radio" name="prioridad" value="suelo"> Mejorar el suelo</label>
+          </fieldset>
+
+          <p class="error" id="error-form" hidden></p>
+          <button type="submit" class="boton boton--principal" id="boton-analizar">Analizar mi parcela</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- CARGANDO -->
+    <section class="paso cargando" id="cargando" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Analizando el suelo y 40 años de clima de tu parcela…</p>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section id="resultados" hidden>
+      <section class="paso">
+        <h2><span class="paso__num">2</span> Lo que sabemos de tu parcela</h2>
+        <div class="tarjetas-resumen">
+          <article class="tarjeta">
+            <h3>Suelo</h3>
+            <p class="fuente" id="suelo-fuente"></p>
+            <dl class="datos" id="suelo-datos"></dl>
+          </article>
+          <article class="tarjeta">
+            <h3>Clima: antes y ahora</h3>
+            <p class="fuente" id="clima-fuente"></p>
+            <dl class="datos" id="clima-datos"></dl>
+          </article>
+        </div>
+        <article class="tarjeta tarjeta--grafico">
+          <h3>Lluvia de primavera (marzo-mayo), año a año</h3>
+          <p class="fuente">La primavera decide la cosecha en secano. Barras oscuras: últimos 15 años. Línea: umbral de primavera seca.</p>
+          <div class="grafico"><canvas id="grafico-lluvia"></canvas></div>
+        </article>
+      </section>
+
+      <section class="paso">
+        <h2><span class="paso__num">3</span> Qué leguminosa te conviene</h2>
+        <div class="slider-n">
+          <label for="precio-n">Precio del nitrógeno: <strong id="precio-n-valor"></strong> €/kg N</label>
+          <input type="range" id="precio-n" step="0.01">
+          <p class="ayuda" id="texto-actual"></p>
+        </div>
+        <div class="ranking" id="ranking"></div>
+        <div class="descartadas" id="descartadas"></div>
+      </section>
+
+      <section class="paso">
+        <h2><span class="paso__num">4</span> Tu plan de rotación, mes a mes</h2>
+        <div class="selector-plan" id="selector-plan" role="tablist"></div>
+        <div class="calendario" id="calendario"></div>
+        <div class="leyenda">
+          <span><i class="c c--leguminosa"></i> Leguminosa</span>
+          <span><i class="c c--cereal"></i> Cereal</span>
+          <span><i class="c c--floracion"></i> Floración (momento delicado)</span>
+          <span><i class="c c--rastrojo"></i> Rastrojo / sin cultivo</span>
+        </div>
+        <p class="fuente" id="calendario-nota"></p>
+      </section>
+
+      <section class="paso acciones">
+        <button class="boton" id="boton-imprimir">Imprimir informe para el técnico</button>
+        <button class="boton boton--secundario" id="boton-volver">Analizar otra parcela</button>
+      </section>
+
+      <ul class="avisos" id="avisos"></ul>
+    </section>
+  </main>
+
+  <footer class="pie">
+    NASA Space Apps Challenge 2026 · Reto Field Shift · Datos: NASA POWER, MODIS/HLS, SMAP, SoilGrids (ISRIC)
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
