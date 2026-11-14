@@ -845,6 +845,10 @@ function pintarPlan(d) {
 // Rangos de pH de cada legumbre: Univ. de León, Vida Rural 2009
 const PH_LEG = { lenteja: [5.5, 9], guisante: [5.5, 8], garbanzo: [6, 9], habas: [6, 9], altramuz: [0, 6.8] };
 function pintarTierra(s) {
+  if (!s) {
+    $("#tierra").innerHTML = `<p class="nota">No hemos podido obtener los datos de suelo de esta parcela (SoilGrids no respondió o no tiene valores en este punto). El resto del análisis no depende de ellos.</p>`;
+    return;
+  }
   const ar = s.arena_pct ?? 0, li = s.limo_pct ?? 0, cl = s.arcilla_pct ?? 0, tot = ar + li + cl || 1;
   const valen = Object.entries(PH_LEG).filter(([, [a, b]]) => s.ph >= a && s.ph <= b).map(([k]) => nombre(k));
   const noValen = Object.entries(PH_LEG).filter(([, [a, b]]) => s.ph < a || s.ph > b).map(([k]) => nombre(k));
@@ -862,12 +866,12 @@ function pintarTierra(s) {
   claves.push({ ico: "i-gota", titulo: agua.t, dato: `${cl} % de arcilla, ${ar} % de arena`, texto: agua.x });
   // materia orgánica
   const co = s.carbono_organico_g_kg;
-  claves.push(co < 10
+  if (co != null) claves.push(co < 10
     ? { ico: "i-brote", titulo: "Le falta materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Tierra cansada: una legumbre la ayuda a recuperarse." }
     : co < 20 ? { ico: "i-brote", titulo: "Materia orgánica media", dato: `${num(co)} g/kg de carbono`, texto: "Correcta. La legumbre ayuda a mantenerla." }
     : { ico: "i-brote", titulo: "Buena materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Tierra rica." });
   // nitrógeno
-  if (s.nitrogeno_g_kg !== undefined) claves.push(s.nitrogeno_g_kg < 1
+  if (s.nitrogeno_g_kg != null) claves.push(s.nitrogeno_g_kg < 1
     ? { ico: "i-euro", titulo: "Poco nitrógeno de reserva", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "Aquí el nitrógeno de la legumbre se nota más en el bolsillo." }
     : { ico: "i-euro", titulo: "Nitrógeno de reserva normal", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "La legumbre te ahorrará abono igualmente." });
   $("#tierra").innerHTML = `
@@ -875,7 +879,7 @@ function pintarTierra(s) {
       <div class="composicion__barra" role="img" aria-label="Arena ${ar} %, limo ${li} %, arcilla ${cl} %">
         <div class="c-arena" style="width:${(ar / tot) * 100}%">Arena ${ar} %</div><div class="c-limo" style="width:${(li / tot) * 100}%">Limo ${li} %</div><div class="c-arcilla" style="width:${(cl / tot) * 100}%">Arcilla ${cl} %</div>
       </div>
-      <div class="composicion__pie"><span>De qué está hecha tu tierra (${esc(s.textura)})</span></div>
+      <div class="composicion__pie"><span>De qué está hecha tu tierra ${s.textura ? `(${esc(s.textura)})` : ""}</span></div>
     </div>
     <div class="claves-tierra">${claves.map((c) => `<article class="clave"><div class="clave__cabeza">${ico(c.ico)}<h3>${esc(c.titulo)}</h3></div><p class="clave__dato">${esc(c.dato)}</p><p>${esc(c.texto)}</p>${c.extra || ""}</article>`).join("")}</div>`;
 }
