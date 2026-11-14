@@ -41,4 +41,16 @@ Devuelve un JSON con la misma forma que `ejemplo.json`, con `"origen": "api"`. H
 | `calendario` | Por cultivo: meses de `siembra`, `floracion` y `cosecha` (1 = enero) | Para dibujar la rotación |
 | `avisos[]` | Textos | Se muestran siempre |
 
-**Cálculo del valor en la interfaz:** `valor = valor_base_eur_ha_3c + credito_n_kg_ha × precio del N`. Así el slider recalcula sin volver a llamar a la API. El motor (B) debe devolver `valor_base_eur_ha_3c` sin el ahorro de nitrógeno.
+**Cálculo del valor en la interfaz:** `valor = valor_base_eur_ha_3c + credito_n_kg_ha × economia.precio_n.valor_eur_kg_n`. El motor (B) debe devolver `valor_base_eur_ha_3c` sin el ahorro de nitrógeno.
+
+## Campos añadidos (v2, opcionales; la interfaz funciona sin ellos)
+
+| Campo | Quién | Qué es |
+| --- | --- | --- |
+| `parcela.lugar` | A | Municipio y provincia, para mostrarlo en el resultado |
+| `parcela.rotacion_actual` | Interfaz | Ahora admite `trigo`, `trigo_duro`, `cebada`, `avena`, `centeno`, `triticale`, `girasol` y `barbecho` |
+| `economia.precio_n` | A | Precio de **mercado** del nitrógeno: `valor_eur_kg_n`, `producto`, `precio_producto_eur_t`, `tipo`, `fuente`, `url`, `fecha`. Sustituye al slider: la interfaz ya no deja elegir el precio. A lo actualiza desde una fuente (por ejemplo, el precio mensual de la urea del Banco Mundial o el informe de Plataforma Tierra). `valor_eur_kg_n = precio_producto_eur_t / 1000 / riqueza en N` (urea: 0,46) |
+| `ranking[].factores` | B | Una nota por factor para la tabla comparativa: `sequia`, `calor`, `heladas`, `suelo`, `dinero`. Cada uno: `{"nivel": "bien" \| "regular" \| "mal", "texto": "frase corta para el agricultor"}` |
+| `descartadas[].factor` | B | Qué factor la descarta: `suelo`, `mercado`, `heladas`, etc. |
+| `clima.umbral_primavera_humeda_mm` | A o B | Por encima de este valor, la primavera se pinta como húmeda |
+| `calendario` | B | Meses de siembra, floración y cosecha también de los cereales y cultivos de la rotación actual |
