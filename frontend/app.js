@@ -618,50 +618,67 @@ function celda(f, l) {
   return `<td data-col="${esc(l.cultivo)}"><div class="nivel nivel--${esc(fa.nivel)}" data-globo="${esc(fa.texto)}" tabindex="0" aria-label="${esc(`${n.palabra}: ${fa.texto}`)}">${ico(n.ico)}<b>${n.palabra}</b></div></td>`;
 }
 
+// ---------- ranking: de mejor a peor ----------
+const MEDALLA = ["oro", "plata", "bronce"];
+const ordinal = (n) => `${n}.ª`;
+function resumenLeg(l) {
+  const partes = [];
+  partes.push(l.anios_buenos_15 >= 12 ? "Aguanta bien el clima de tu zona" : l.anios_buenos_15 >= 8 ? "Sale bien la mayoría de los años" : "Falla bastantes años en tu zona");
+  partes.push(`deja ${l.credito_n_kg_ha} kg de abono`);
+  return partes.join(" · ");
+}
+
 function pintarComparar(d) {
   const ranking = d.ranking || [], desc = d.descartadas || [];
   const actual = d.rotacion_actual.valor_eur_ha_3c;
-  const ins = insignias(d);
-  const cab = ranking.map((l) => {
-    const dif = valor(l, d) - actual;
-    return `<th scope="col"><button type="button" class="col-leg" data-col="${esc(l.cultivo)}" aria-pressed="${l.cultivo === estado.seleccion}">
-      <span class="puesto">${l.puesto}.ª opción</span><strong>${esc(nombre(l.cultivo))}</strong><small class="${dif >= 0 ? "positivo" : "negativo"}">${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}/ha</small>${insigniasHTML(l.cultivo, ins)}</button></th>`;
-  }).join("") + desc.map((x) => `<th scope="col"><div class="col-leg col-leg--descartada"><span class="puesto puesto--no">No apta</span><strong>${esc(x.nombre)}</strong><small>Descartada</small></div></th>`).join("");
-  const filas = FACTORES.map((f) => `<tr><th scope="row" class="fila-factor">${ico(f.ico)}${esc(f.nombre)}</th>${ranking.map((l) => celda(f, l)).join("")}${desc.map((x) => {
-    const toca = x.factor === f.id || (x.factor === "mercado" && f.id === "dinero");
-    return `<td>${toca ? `<div class="nivel nivel--mal" data-globo="${esc(x.motivo)}" tabindex="0" aria-label="${esc(`No apta: ${x.motivo}`)}">${ico("i-mal")}<b>No apta</b></div>` : `<div class="nivel nivel--nd">—</div>`}</td>`;
-  }).join("")}</tr>`).join("");
-  $("#comparar").innerHTML = `<thead><tr><td></td>${cab}</tr></thead><tbody>${filas}</tbody>`;
-  $("#comparar").querySelectorAll("button.col-leg").forEach((b) => b.addEventListener("click", () => {
+  const difs = ranking.map((l) => valor(l, d) - actual);
+  const maxAbs = Math.max(1, ...difs.map(Math.abs));
+  $("#ranking").innerHTML = ranking.map((l, i) => {
+    const dif = difs[i];
+    return `<li><button type="button" class="puesto-fila ${i < 3 ? `puesto-fila--${MEDALLA[i]}` : ""}" data-col="${esc(l.cultivo)}" aria-pressed="${l.cultivo === estado.seleccion}">
+      <span class="puesto-fila__num">${l.puesto}</span>
+      <span class="puesto-fila__txt"><strong>${esc(nombre(l.cultivo))}</strong><small>${esc(resumenLeg(l))}</small></span>
+      <span class="puesto-fila__eur ${dif >= 0 ? "positivo" : "negativo"}"><b>${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</b><small>por ha frente a lo de ahora</small>
+        <i class="puesto-fila__barra"><i style="width:${(Math.abs(dif) / maxAbs) * 100}%"></i></i></span>
+    </button></li>`;
+  }).join("") + (desc.length ? `<li class="ranking__sep">No valen para tu tierra</li>` + desc.map((x) => `<li><div class="puesto-fila puesto-fila--no">
+      <span class="puesto-fila__num">${ico("i-mal")}</span>
+      <span class="puesto-fila__txt"><strong>${esc(x.nombre)}</strong><small>${esc(x.motivo)}</small></span></div></li>`).join("") : "");
+  $("#ranking").querySelectorAll("button.puesto-fila").forEach((b) => b.addEventListener("click", () => {
     estado.seleccion = b.dataset.col;
-    $("#comparar").querySelectorAll("button.col-leg").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    marcarColumna(); pintarDetalle(d);
+    $("#ranking").querySelectorAll("button.puesto-fila").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintarDetalle(d);
+    if (window.innerWidth < 960) $("#detalle").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
   }));
-  marcarColumna();
-}
-
-function marcarColumna() {
-  document.querySelectorAll("#comparar td[data-col]").forEach((td) => td.classList.toggle("col-activa", td.dataset.col === estado.seleccion));
 }
 
 function pintarDetalle(d) {
   const l = (d.ranking || []).find((x) => x.cultivo === estado.seleccion);
   if (!l) { $("#detalle").innerHTML = ""; return; }
+  const top = d.ranking[0];
   const dif = valor(l, d) - d.rotacion_actual.valor_eur_ha_3c;
+  const frenteTop = l.puesto > 1 ? valor(top, d) - valor(l, d) : 0;
+  const nom = nombre(l.cultivo), nomMin = nom.toLowerCase();
+  const sinRiesgo = /sin riesgo/i.test(l.riesgo_principal || "");
+  const frase = `${dif >= 0 ? `Con ${nomMin} ganarías unos <b>${eur(dif)} más por hectárea</b> en tres campañas` : `Con ${nomMin} ganarías unos <b>${eur(-dif)} menos por hectárea</b> en tres campañas`} que con lo que siembras ahora. En los últimos 15 años, en tu zona, habría salido bien <b>${l.anios_buenos_15} de 15</b> veces${l.puesto > 1 ? `. Deja ${eur(frenteTop)} menos por hectárea que la ${nombre(top.cultivo).toLowerCase()}, la primera opción` : ""}.`;
+  const anio0 = CFG.CAMPANA_INICIAL;
   $("#detalle").innerHTML = `
-    <div>
-      <h3>${esc(nombre(l.cultivo))}: por qué ${l.puesto === 1 ? "es la mejor opción" : `es la ${l.puesto}.ª opción`}</h3>
-      ${insigniasHTML(l.cultivo, insignias(d))}
-      <p class="detalle__rot">Tu plan sería: ${esc(l.rotacion.map(nombre).join(" → "))}</p>
-      <div class="cifras-leg">
-        <div><strong class="${dif >= 0 ? "positivo" : "negativo"}">${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</strong>por ha frente a lo de ahora</div>
-        <div><strong>${l.anios_buenos_15} de 15</strong>años buenos recientes</div>
-        <div><strong>${l.credito_n_kg_ha} kg</strong>de nitrógeno que deja ${tip("n")}</div>
-      </div>
-      <ul class="historia">${l.motivos.map((m) => `<li>${ico("i-brote")}<span>${esc(m)}</span></li>`).join("")}</ul>
+    <header class="detalle__cabeza">
+      <span class="detalle__medalla ${l.puesto <= 3 ? `detalle__medalla--${MEDALLA[l.puesto - 1]}` : ""}">${l.puesto}</span>
+      <div><p class="detalle__puesto">${l.puesto === 1 ? "La mejor opción para tu parcela" : `${ordinal(l.puesto)} opción para tu parcela`}</p>
+      <h3>${esc(nom)}</h3></div>
+    </header>
+    <p class="detalle__frase">${frase}</p>
+    <div class="detalle__plan">${l.rotacion.map((c, i) => `<div class="${LEGUMINOSAS.includes(c) ? "es-leg" : ""}"><small>${anio0 + i}-${String(anio0 + i + 1).slice(2)}</small><strong>${esc(nombre(c))}</strong></div>`).join(`<span aria-hidden="true">→</span>`)}</div>
+    <div class="cifras-leg">
+      <div><strong class="${dif >= 0 ? "positivo" : "negativo"}">${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</strong>por hectárea en 3 campañas</div>
+      <div><strong>${l.anios_buenos_15} de 15</strong>años que habría salido bien</div>
+      <div><strong>${l.credito_n_kg_ha} kg</strong>de nitrógeno gratis para el cereal ${tip("n")}</div>
     </div>
+    <h4 class="detalle__sub">Por qué</h4>
+    <ul class="historia">${l.motivos.map((m) => `<li>${ico("i-brote")}<span>${esc(m)}</span></li>`).join("")}</ul>
     <div class="ficha">
-      <div class="ficha__item ficha__item--riesgo"><b>Lo que puede salir mal</b>${esc(l.riesgo_principal)}</div>
+      <div class="ficha__item ${sinRiesgo ? "ficha__item--ok" : "ficha__item--riesgo"}"><b>${sinRiesgo ? "Riesgos" : "Lo que puede salir mal"}</b>${esc(l.riesgo_principal)}</div>
       <div class="ficha__item ficha__item--falta"><b>Lo que aún no sabemos</b><ul>${l.datos_que_faltan.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>
       <div class="ficha__item ficha__item--tecnico"><b>Pregúntale a tu técnico</b>${esc(l.revisar_con_tecnico)}</div>
     </div>`;
