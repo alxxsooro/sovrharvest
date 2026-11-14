@@ -966,3 +966,4 @@ button.puesto-fila:focus-visible { outline: 3px solid var(--trigo); outline-offs
 .sim2-cero { stroke: #8f978a; stroke-width: 1.5; }
 .sim2-punto { fill: var(--papel); stroke: var(--tinta); stroke-width: 2; }
 .sim2-hueco.sube { fill: rgba(79,138,62,.28); } .sim2-hueco.baja { fill: rgba(184,58,44,.22); }
+.base-gris { filter: grayscale(1) brightness(1.06) contrast(.85); }

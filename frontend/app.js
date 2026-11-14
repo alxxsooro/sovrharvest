@@ -132,9 +132,9 @@ const cargarProvincias = () => (provinciasPromesa ||= fetch("castilla-y-leon.geo
 function crearMapa(id) {
   if (estado.mapas[id]) return estado.mapas[id];
   const mapa = L.map(id, { zoomControl: false, attributionControl: true }).setView([41.75, -4.75], 7);
-  const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" });
-  const nombresSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
-  const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const satelite = L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/jpeg", { maxZoom: 19, attribution: "Ortofoto PNOA © Instituto Geográfico Nacional" });
+  const nombresSat = L.tileLayer("https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/png", { maxZoom: 19, attribution: "© IGN" });
+  const calles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
   // Límites de parcelas SIGPAC: dos servicios oficiales por si uno no responde
   const recintosJunta = L.tileLayer.wms("https://idecyl.jcyl.es/geoserver/agricultura/wms", { layers: "spac_recinto_25", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC CyL © Junta de Castilla y León" });
   const recintosFega = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
@@ -234,7 +234,7 @@ const tope = (x) => Math.max(0, Math.min(1, x));
 async function mostrarEntrar() {
   if (!intro.mapa) {
     intro.mapa = L.map("mapa-intro", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false });
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" }).addTo(intro.mapa);
+    L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/jpeg", { maxZoom: 19, attribution: "Ortofoto PNOA © Instituto Geográfico Nacional" }).addTo(intro.mapa);
     const geo = await cargarComunidades();
     intro.regiones = L.geoJSON(geo, { interactive: false }).addTo(intro.mapa);
     intro.regiones.eachLayer((c) => { if (c.feature.properties.codigo === "07") intro.cyl = c; });
@@ -971,7 +971,7 @@ async function pintarZonas() {
         <div class="cultivos-leyenda" id="cultivos-leyenda"></div></div>
       <p class="cultivos-fuente">Por provincias: superficie de secano del Anuario de Estadística del MAPA. De cerca: lo que cada agricultor declaró en la PAC en cada parcela (capa «Cultivo declarado» del SIGPAC, FEGA).</p>`;
     cm.mapa = L.map("mapa-cultivos", { zoomControl: true, scrollWheelZoom: false, minZoom: 6, maxZoom: 17 }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "© OpenStreetMap · © CARTO" }).addTo(cm.mapa);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "base-gris", attribution: "© OpenStreetMap" }).addTo(cm.mapa);
     cm.mapa.on("focus click", () => cm.mapa.scrollWheelZoom.enable());
     cm.parcelas = L.layerGroup().addTo(cm.mapa);
     cm.mapa.on("moveend", cargarParcelasVisibles);
@@ -1264,7 +1264,7 @@ async function pintarRiesgo(d) {
   caja.querySelectorAll(".riesgo-radio button").forEach((b) => (b.onclick = () => { rg.radio = Number(b.dataset.r); caja.querySelectorAll(".riesgo-radio button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
   if (rg.mapa) { rg.mapa.remove(); rg.mapa = null; }
   rg.mapa = L.map("mapa-riesgo", { scrollWheelZoom: false }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "© OpenStreetMap · © CARTO" }).addTo(rg.mapa);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "base-gris", attribution: "© OpenStreetMap" }).addTo(rg.mapa);
   if (geoCyl) L.geoJSON(geoCyl, { style: { color: "#9aa38f", weight: 1, fillOpacity: 0 }, interactive: false }).addTo(rg.mapa);
   const c = estado.parcela.centro;
   L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:#172219">${ico("i-pin")}</span>`, iconSize: [36, 36], iconAnchor: [18, 34] }) }).addTo(rg.mapa).bindTooltip("Tu finca");
