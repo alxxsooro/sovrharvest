@@ -1,4 +1,4 @@
-# Field Shift · Crop Rotation Decision Support
+# SovrHarvest · Crop Rotation Decision Support
 
 A decision-support tool that helps farmers compare crop rotations in **euros and risk**, using decades of **NASA Earth observation data**. Built for the NASA Space Apps Challenge 2026 (Madrid) · Challenge: *Field Shift: Adapting Farms with NASA Data*.
 
