@@ -25,7 +25,7 @@ Datos que usa de Persona A:
 Fuentes agronómicas:
   - Univ. León / Vida Rural 2009
   - ITACyL / Vida Rural 2007
-  - AgroNews (lenteja, PAC)
+  - AgroNews (lenteja)
   - Terre-net (precio urea)
 Los umbrales marcados como "estimación" no tienen fuente todavía.
 """
@@ -35,10 +35,6 @@ from __future__ import annotations
 # ---------------------------------------------------------------------------
 # 1. PARÁMETROS
 # ---------------------------------------------------------------------------
-
-# PAC ecorrégimen rotación secano, importes 2025 (AgroNews)
-_PAC_HASTA_70_HA = 44.32
-_PAC_MAS_70_HA   = 31.02
 
 # Peso de los últimos 15 años frente a la serie completa en la penalización
 # económica (0.5 = mitad y mitad). Así el valor refleja el clima reciente
@@ -871,8 +867,8 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         if clave == "lenteja" and igp_armuna:
             economia["precio_eur_t"] = _IGP_ARMUNA["precio_eur_t"]
         margen_leg = _margen(economia, rendimiento)
-        # Rotación leguminosa → trigo → cebada, más el ecorrégimen de rotación con mejorantes
-        valor_base = round(margen_leg + margen_trigo + margen_cebada + _PAC_HASTA_70_HA, 1)
+        # Rotación leguminosa → trigo → cebada. Margen de mercado, sin ayudas de la PAC
+        valor_base = round(margen_leg + margen_trigo + margen_cebada, 1)
         valor_total = valor_base + leg["credito_n_kg_ha"] * precio_n
 
         ranking.append({

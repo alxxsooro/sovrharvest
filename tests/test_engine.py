@@ -10,7 +10,7 @@ import copy
 
 import pytest
 
-from motor.engine import LEGUMINOSAS, _PAC_HASTA_70_HA, run_motor
+from motor.engine import LEGUMINOSAS, run_motor
 
 N_ANIOS = 20
 TODAS = set(LEGUMINOSAS)
@@ -132,7 +132,7 @@ def test_valor_base_no_incluye_credito_de_nitrogeno():
     for clave in sin_n:
         assert sin_n[clave]["valor_base_eur_ha_3c"] == caro[clave]["valor_base_eur_ha_3c"]
         assert sin_n[clave]["credito_n_kg_ha"] == LEGUMINOSAS[clave]["credito_n_kg_ha"]
-    # valor_base = margen de la leguminosa + trigo + cebada + PAC: lo que no es la
+    # valor_base = margen de la leguminosa + trigo + cebada: lo que no es la
     # leguminosa es igual para todas
     resto = [i["valor_base_eur_ha_3c"] - i["margen_campana_eur_ha"] for i in sin_n.values()]
     assert max(resto) - min(resto) < 0.2                       # solo redondeo

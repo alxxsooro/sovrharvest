@@ -114,7 +114,7 @@ Ningún campo cambia de nombre, pero **los valores en €/ha cambian de escala**
 
 - Cada año de la serie de clima se calcula el rendimiento de cada cultivo: el de un año normal × la respuesta a la lluvia de primavera de ese año (el guisante y la veza-avena suben y bajan mucho; la lenteja y el garbanzo, poco) × las pérdidas por los riesgos de ese año (calor, heladas, otoño seco, primavera muy húmeda) × suelo y pendiente.
 - Margen de cada año = rendimiento × precio − costes directos. Se hace la media (mitad serie completa, mitad últimos 15 años).
-- `valor_base_eur_ha_3c` = margen de la leguminosa + trigo + cebada (con el clima de la parcela) + ecorrégimen de la PAC. Sigue sin el ahorro de nitrógeno.
+- `valor_base_eur_ha_3c` = margen de la leguminosa + trigo + cebada (con el clima de la parcela) (margen de mercado, sin ayudas de la PAC). Sigue sin el ahorro de nitrógeno.
 - El ranking se ordena por lo que ve el agricultor: `valor_base_eur_ha_3c + credito_n_kg_ha × precio_n`.
 - Campos nuevos en `ranking[]`: `rendimiento_esperado_kg_ha` y `margen_campana_eur_ha`. El primer `motivo` dice el rendimiento esperado.
 - Rendimientos, precios y costes, con sus fuentes, al principio de `motor/engine.py` (`LEGUMINOSAS` y `CULTIVOS_ROTACION`).
