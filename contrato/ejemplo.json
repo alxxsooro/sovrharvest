@@ -16,7 +16,8 @@
       "ganado_cerca": false,
       "maquinaria_leguminosa": true
     },
-    "prioridad": "ganar"
+    "prioridad": "ganar",
+    "lugar": "Medina de Rioseco, Valladolid"
   },
   "suelo": {
     "fuente": "SoilGrids 250 m (0-30 cm)",
@@ -289,13 +290,20 @@
       "lluvia_primavera_media_15": 128.4,
       "dias_calor_mayo_media_40": 2.8,
       "dias_calor_mayo_media_15": 4.0
-    }
+    },
+    "umbral_primavera_humeda_mm": 180
   },
   "economia": {
-    "precio_n_defecto_eur_kg": 1.66,
-    "precio_n_min": 0.8,
-    "precio_n_max": 2.5,
-    "nota": "Valor en euros por hectárea sumando 3 campañas. Valor de una leguminosa = valor_base + credito_n_kg_ha x precio del N."
+    "precio_n": {
+      "valor_eur_kg_n": 1.14,
+      "producto": "Urea 46 %",
+      "precio_producto_eur_t": 525,
+      "tipo": "Precio de importación en España (frontera), 2026",
+      "fuente": "Plataforma Tierra (Cajamar), mercado de fertilizantes, octubre 2026",
+      "url": "https://www.plataformatierra.es/mercados/mercado-fertilizantes-octubre-2026-ola-restricciones-precios",
+      "fecha": "2026-10-28"
+    },
+    "nota": "Valor de una leguminosa = valor_base_eur_ha_3c + credito_n_kg_ha x precio_n.valor_eur_kg_n"
   },
   "rotacion_actual": {
     "cultivos": [
@@ -331,7 +339,29 @@
         "Rendimiento real de lenteja en la zona",
         "Precio de compra de tu cooperativa"
       ],
-      "revisar_con_tecnico": "Variedad y fecha de siembra (final de invierno en Tierra de Campos)"
+      "revisar_con_tecnico": "Variedad y fecha de siembra (final de invierno en Tierra de Campos)",
+      "factores": {
+        "sequia": {
+          "nivel": "bien",
+          "texto": "Aguanta las primaveras secas"
+        },
+        "calor": {
+          "nivel": "regular",
+          "texto": "Florece en mayo; algo de riesgo si hace mucho calor"
+        },
+        "heladas": {
+          "nivel": "bien",
+          "texto": "Sembrada a final de invierno, esquiva las heladas fuertes"
+        },
+        "suelo": {
+          "nivel": "bien",
+          "texto": "pH 8,1 dentro de su rango; suelo bien drenado"
+        },
+        "dinero": {
+          "nivel": "bien",
+          "texto": "La que más deja en tu parcela"
+        }
+      }
     },
     {
       "cultivo": "guisante",
@@ -355,7 +385,29 @@
       "datos_que_faltan": [
         "Rendimiento real de guisante en la zona"
       ],
-      "revisar_con_tecnico": "Variedad precoz para escapar del calor de mayo"
+      "revisar_con_tecnico": "Variedad precoz para escapar del calor de mayo",
+      "factores": {
+        "sequia": {
+          "nivel": "regular",
+          "texto": "Sufre si mayo viene seco"
+        },
+        "calor": {
+          "nivel": "mal",
+          "texto": "Más de 3 días de calor en mayo en 9 de 15 años"
+        },
+        "heladas": {
+          "nivel": "regular",
+          "texto": "Sembrado en otoño, puede helarse"
+        },
+        "suelo": {
+          "nivel": "regular",
+          "texto": "Suelo calizo: riesgo de hojas amarillas (clorosis)"
+        },
+        "dinero": {
+          "nivel": "regular",
+          "texto": "Deja mucho nitrógeno, pero rinde menos aquí"
+        }
+      }
     },
     {
       "cultivo": "garbanzo",
@@ -379,19 +431,43 @@
       "datos_que_faltan": [
         "Mercado del garbanzo en tu zona"
       ],
-      "revisar_con_tecnico": "Contenido de cal del suelo (análisis)"
+      "revisar_con_tecnico": "Contenido de cal del suelo (análisis)",
+      "factores": {
+        "sequia": {
+          "nivel": "bien",
+          "texto": "Muy resistente a la sequía"
+        },
+        "calor": {
+          "nivel": "bien",
+          "texto": "Le va bien el calor de primavera"
+        },
+        "heladas": {
+          "nivel": "bien",
+          "texto": "Se siembra en primavera, sin heladas"
+        },
+        "suelo": {
+          "nivel": "regular",
+          "texto": "Prefiere suelos con poca cal"
+        },
+        "dinero": {
+          "nivel": "mal",
+          "texto": "Se vende más barato en tu zona"
+        }
+      }
     }
   ],
   "descartadas": [
     {
       "cultivo": "altramuz",
       "nombre": "Altramuz",
-      "motivo": "Tu suelo tiene pH 8,1 y es calizo; el altramuz necesita pH inferior a 6,8 y sin cal"
+      "motivo": "Tu suelo tiene pH 8,1 y es calizo; el altramuz necesita pH inferior a 6,8 y sin cal",
+      "factor": "suelo"
     },
     {
       "cultivo": "veza_avena",
       "nombre": "Veza-avena (forraje)",
-      "motivo": "Has indicado que no tienes ganadero ni comprador de forraje cerca"
+      "motivo": "Has indicado que no tienes ganadero ni comprador de forraje cerca",
+      "factor": "mercado"
     }
   ],
   "calendario": {
@@ -471,6 +547,82 @@
       "cosecha": [
         6,
         7
+      ]
+    },
+    "trigo_duro": {
+      "siembra": [
+        11,
+        12
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "avena": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "centeno": {
+      "siembra": [
+        10
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "triticale": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        5
+      ],
+      "cosecha": [
+        7
+      ]
+    },
+    "girasol": {
+      "siembra": [
+        4,
+        5
+      ],
+      "floracion": [
+        7
+      ],
+      "cosecha": [
+        9
+      ]
+    },
+    "barbecho": {
+      "siembra": [],
+      "floracion": [],
+      "cosecha": []
+    },
+    "veza_avena": {
+      "siembra": [
+        10,
+        11
+      ],
+      "floracion": [
+        4
+      ],
+      "cosecha": [
+        5
       ]
     }
   },
