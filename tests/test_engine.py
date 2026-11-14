@@ -8,8 +8,6 @@ Ejecutar: pytest
 
 import copy
 
-import pytest
-
 from motor.engine import LEGUMINOSAS, _PAC_HASTA_70_HA, run_motor
 
 N_ANIOS = 20
@@ -352,9 +350,14 @@ def test_suelo_vacio_no_falla_y_pide_la_textura():
     assert any("Textura" in d for d in g["datos_que_faltan"])
 
 
-@pytest.mark.xfail(strict=True, reason="Pendiente: el motor aún no acepta suelo=None (fuente con estado: error)")
-def test_bloque_de_suelo_ausente():
-    run_motor(parcela(), None, clima())
+def test_bloque_de_suelo_ausente_no_inventa_ph():
+    # SoilGrids con estado "error": el adaptador manda suelo=None
+    r = run_motor(parcela(), None, clima())
+    assert en_ranking(r) == TODAS, "sin pH no se puede descartar nada por suelo"
+    assert any("No hay datos de suelo" in a for a in r["avisos"])
+    g = por_cultivo(r)["guisante"]
+    assert any("pH del suelo" in d for d in g["datos_que_faltan"])
+    assert not any("pH" in m for m in g["motivos"])
 
 
 def test_regadio_no_cuenta_la_sequia():

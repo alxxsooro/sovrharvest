@@ -53,6 +53,11 @@ _CO_BAJO_G_KG           = 10   # carbono orgánico bajo → la leguminosa vale m
 _CO_ALTO_G_KG           = 20
 _N_BAJO_G_KG            = 1.0
 
+# _HELADAS_TARDIAS: el indicador es el de Persona A (contrato/DATOS_FUENTES.md):
+# días de marzo y abril con Tmin <= 0 °C. Con NASA POWER en Tierra de Campos
+# (1982-2025) sale entre 3 y 25 días, mediana 11 y percentil 90 de 20.
+# Los umbrales "heladas_tardias_max" son estimaciones ajustadas a esa escala.
+
 # Series de clima del contrato
 S_OTONO     = "lluvia_otono_mm"
 S_PRIMAVERA = "lluvia_primavera_mm"
@@ -67,10 +72,10 @@ _SERIES = (S_OTONO, S_PRIMAVERA, S_CALOR, S_HEL_INV, S_HEL_TARD)
 # El umbral de sequía lo da Persona A en clima.umbral_primavera_seca_mm.
 CEREAL: dict = {
     "valor_ref": 180,
-    "lluvia_prim_min_mm": 120,     # por defecto si A no manda el umbral
+    "lluvia_prim_min_mm": 100,     # estimación; con 120 la mitad de los años reales serían secos
     "lluvia_prim_max_mm": None,
     "calor_mayo_dias_max": 5,      # estimación
-    "heladas_tardias_max": 4,      # estimación
+    "heladas_tardias_max": 20,     # ver nota _HELADAS_TARDIAS
     "lluvia_otono_min_mm": None,
     "heladas_invierno_max": None,
     "pen_sequia":  0.30,
@@ -95,7 +100,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 100,     # < 100 mm → sequía en floración (mayo)
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 3,      # > 3 días >30 °C → calor en floración
-        "heladas_tardias_max": 3,      # > 3 días de helada tardía
+        "heladas_tardias_max": 16,     # ver nota _HELADAS_TARDIAS
         "lluvia_otono_min_mm": 60,     # < 60 mm → mala nascencia (estimación)
         "heladas_invierno_max": 7,     # > 7 días < −8 °C (estimación)
         # penalizaciones sobre valor base (fracción de años malos × peso)
@@ -124,7 +129,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 60,      # muy tolerante a la sequía
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 6,
-        "heladas_tardias_max": 4,
+        "heladas_tardias_max": 18,
         "lluvia_otono_min_mm": None,   # se puede sembrar a fin de invierno
         "heladas_invierno_max": None,
         "pen_sequia":  0.10,
@@ -150,7 +155,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 50,
         "lluvia_prim_max_mm": 150,     # > 150 mm → riesgo de rabia (Ascochyta)
         "calor_mayo_dias_max": 5,
-        "heladas_tardias_max": 2,      # siembra primavera, heladas tardías lo matan
+        "heladas_tardias_max": 10,     # nace en abril: las heladas de primavera lo matan
         "lluvia_otono_min_mm": None,   # siembra de primavera
         "heladas_invierno_max": None,
         "pen_sequia":  0.10,
@@ -176,7 +181,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 70,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 5,
-        "heladas_tardias_max": 4,
+        "heladas_tardias_max": 18,
         "lluvia_otono_min_mm": 50,     # estimación
         "heladas_invierno_max": 10,    # muy rústico (estimación)
         "pen_sequia":  0.20,
@@ -202,7 +207,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 80,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 4,
-        "heladas_tardias_max": 4,
+        "heladas_tardias_max": 16,
         "lluvia_otono_min_mm": 60,     # estimación
         "heladas_invierno_max": 6,     # sensible al frío fuerte (estimación)
         "pen_sequia":  0.25,
@@ -228,7 +233,7 @@ LEGUMINOSAS: dict[str, dict] = {
         "lluvia_prim_min_mm": 80,
         "lluvia_prim_max_mm": None,
         "calor_mayo_dias_max": 6,
-        "heladas_tardias_max": 5,
+        "heladas_tardias_max": 20,
         "lluvia_otono_min_mm": 50,     # estimación
         "heladas_invierno_max": 10,    # estimación
         "pen_sequia":  0.20,
@@ -407,7 +412,12 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
     idx_rec = idx[-_N_RECIENTES:]
     n_rec   = len(idx_rec)
 
-    ph       = float(suelo.get("ph", 7.0))
+    avisos_suelo: list[str] = []
+    if not suelo:
+        suelo = {}
+        avisos_suelo.append("No hay datos de suelo: no se ha comprobado pH, cal ni drenaje.")
+    ph       = None if suelo.get("ph") is None else float(suelo["ph"])
+    ph_txt   = f" (pH {ph:.1f})" if ph is not None else ""
     calizo   = bool(suelo.get("calizo"))
     drenaje  = _drenaje(suelo)
     arcilla  = suelo.get("arcilla_pct")
@@ -426,15 +436,15 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
         motivo_descarte = None
         if leg["descarta_si_calizo"] and calizo:
             motivo_descarte = (
-                f"Tu suelo es calizo (pH {ph:.1f}); "
+                f"Tu suelo es calizo{ph_txt}; "
                 f"{leg['nombre']} necesita suelos sin cal (pH < {leg['ph_max']})"
             )
-        elif leg["ph_max"] is not None and ph > leg["ph_max"]:
+        elif ph is not None and leg["ph_max"] is not None and ph > leg["ph_max"]:
             motivo_descarte = (
                 f"Tu suelo tiene pH {ph:.1f}, demasiado alcalino; "
                 f"{leg['nombre']} necesita pH inferior a {leg['ph_max']}"
             )
-        elif leg["ph_min"] is not None and ph < leg["ph_min"]:
+        elif ph is not None and leg["ph_min"] is not None and ph < leg["ph_min"]:
             motivo_descarte = (
                 f"Tu suelo tiene pH {ph:.1f}, demasiado ácido; "
                 f"{leg['nombre']} necesita pH superior a {leg['ph_min']}"
@@ -495,7 +505,7 @@ def run_motor(parcela: dict, suelo: dict, clima: dict) -> dict:
         "anios_buenos_15": _contar_buenos_anios(riesgos_cereal, series, idx_rec),
     }
 
-    avisos = _avisos() + avisos_clima
+    avisos = _avisos() + avisos_suelo + avisos_clima
     if not secano:
         avisos.append(
             "Has indicado regadío: no se cuenta el riesgo de sequía, pero los valores en € "
@@ -533,7 +543,7 @@ def _generar_motivos(
     series: dict,
     idx_rec: list[int],
     secano: bool,
-    ph: float,
+    ph: float | None,
     calizo: bool,
     drenaje: str,
     arcilla: float | None,
@@ -564,8 +574,8 @@ def _generar_motivos(
             motivos.append(frase)
 
     if calizo and leg["penaliza_caliza"]:
-        motivos.append(f"Suelo calizo (pH {ph:.1f}): vigilar clorosis")
-    elif not calizo and not leg["penaliza_caliza"]:
+        motivos.append("Suelo calizo" + (f" (pH {ph:.1f})" if ph is not None else "") + ": vigilar clorosis")
+    elif ph is not None and not calizo and not leg["penaliza_caliza"]:
         motivos.append(f"Suelo con pH {ph:.1f}: dentro de su rango")
 
     if leg["requiere_drenaje"] and drenaje == "malo":
@@ -607,6 +617,8 @@ def _datos_que_faltan(cultivo: str, leg: dict, suelo: dict, drenaje: str, secano
         base.append("Contenido de cal activa (análisis de suelo)")
     if cultivo == "yeros":
         base.append("Mercado de grano de yeros en tu zona")
+    if suelo.get("ph") is None:
+        base.append("pH del suelo (análisis de suelo)")
     if leg["requiere_drenaje"] and drenaje == "desconocido":
         base.append("Textura del suelo (para saber si se encharca)")
     if not secano:

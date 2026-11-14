@@ -1,0 +1,188 @@
+"""
+Tests del adaptador (motor/adaptador.py): salida de datos/recogida.py → contrato.
+
+Los datos imitan el formato de recogida.py:
+  power:     {"estado": "ok", "series": {"T2M_MAX": {"unidad": "°C", "datos": [["2020-01-01", 7.5], ...]}}}
+  soilgrids: {"estado": "ok", "series": {"phh2o": {"media_0_30cm": 7.95}, ...}}
+"""
+
+from datetime import date, timedelta
+
+import pytest
+
+from motor.adaptador import desde_recogida, textura_usda
+from motor.engine import run_motor
+
+INI, FIN = date(2010, 1, 1), date(2014, 12, 31)
+
+
+def _dias(ini=INI, fin=FIN):
+    d = ini
+    while d <= fin:
+        yield d
+        d += timedelta(days=1)
+
+
+def power(quitar: set[date] = frozenset(), **especiales) -> dict:
+    """
+    Serie diaria neutra: 1 mm/día, Tmax 20 °C, Tmin 5 °C.
+    especiales: {"T2M_MAX": {fecha: valor}, ...} para fijar días concretos.
+    """
+    base = {"T2M_MAX": 20.0, "T2M_MIN": 5.0, "PRECTOTCORR": 1.0}
+    series = {}
+    for p, v in base.items():
+        cambios = especiales.get(p, {})
+        datos = [[d.isoformat(), cambios.get(d, v)] for d in _dias() if d not in quitar]
+        series[p] = {"unidad": "", "datos": datos}
+    return {"estado": "ok", "fuente": "power", "series": series}
+
+
+def soilgrids(**medias) -> dict:
+    valores = {"phh2o": 7.95, "clay": 24.77, "sand": 40.9, "silt": 34.33, "soc": 15.43,
+               "nitrogen": 1.9, "cec": 22.38, "bdod": 1.37, "wv0033": 33.9, "wv1500": 15.52}
+    valores.update(medias)
+    return {"estado": "ok", "fuente": "soilgrids",
+            "series": {k: {"unidad": "", "media_0_30cm": v} for k, v in valores.items()}}
+
+
+def sigpac(coef=0) -> dict:
+    return {"estado": "ok", "fuente": "sigpac",
+            "bruto": {"provincia": 47, "municipio": 136, "agregado": 0, "zona": 0, "poligono": 2,
+                      "parcela": 12, "recinto": 2, "superficie": 12.4, "pendiente_media": 3.1,
+                      "altitud": 760, "uso_sigpac": "TA", "coef_regadio": coef},
+            "centroide": {"lat": 41.6, "lon": -4.9},
+            "geojson": {"type": "Polygon", "coordinates": []},
+            "avisos": []}
+
+
+def error(nombre) -> dict:
+    return {"estado": "error", "fuente": nombre, "error": "timeout"}
+
+
+# ---------------------------------------------------------------------------
+# Clima: definiciones de Persona A y campañas oct(Y-1) - jul(Y)
+# ---------------------------------------------------------------------------
+
+def test_campanas_completas_y_series_alineadas():
+    c = desde_recogida({"power": power()})["clima"]
+    # 2010 no tiene el otoño de 2009: la primera campaña completa es 2011
+    assert c["anios"] == [2011, 2012, 2013, 2014]
+    for clave in ("lluvia_otono_mm", "lluvia_primavera_mm", "dias_calor_mayo_30",
+                  "heladas_invierno_menos8", "heladas_tardias"):
+        assert len(c[clave]) == len(c["anios"])
+
+
+def test_lluvia_de_otono_es_la_del_anio_anterior():
+    # Llueve mucho solo en octubre de 2012 → cuenta para la campaña 2013
+    lluvia = {d: 10.0 for d in _dias(date(2012, 10, 1), date(2012, 10, 31))}
+    c = desde_recogida({"power": power(PRECTOTCORR=lluvia)})["clima"]
+    otono = dict(zip(c["anios"], c["lluvia_otono_mm"]))
+    assert otono[2013] == 91 + 31 * 9          # 91 días de sep-nov, 31 de ellos con 10 mm
+    assert otono[2012] == otono[2014] == 91
+    assert c["lluvia_primavera_mm"] == [92.0] * 4   # 1 mar - 31 may
+
+
+def test_dias_de_calor_y_heladas():
+    tmax = {date(2012, 5, d): 30.0 for d in (1, 2, 3)} | {date(2012, 6, 1): 35.0}
+    tmin = (
+        {date(2012, 12, d): -8.0 for d in (10, 11)}      # invierno de la campaña 2013
+        | {date(2013, 2, 28): -9.0}
+        | {date(2013, 3, d): 0.0 for d in range(1, 6)}    # heladas tardías 2013
+        | {date(2013, 5, 2): -2.0}                        # mayo: no cuenta como tardía
+    )
+    c = desde_recogida({"power": power(T2M_MAX=tmax, T2M_MIN=tmin)})["clima"]
+    por_anio = lambda k: dict(zip(c["anios"], c[k]))
+    assert por_anio("dias_calor_mayo_30") == {2011: 0, 2012: 3, 2013: 0, 2014: 0}
+    assert por_anio("heladas_invierno_menos8")[2013] == 3
+    assert por_anio("heladas_tardias") == {2011: 0, 2012: 0, 2013: 5, 2014: 0}
+
+
+def test_campana_con_huecos_se_descarta_y_avisa():
+    huecos = {date(2012, 4, d) for d in range(1, 11)}   # 10 días sin dato en primavera
+    r = desde_recogida({"power": power(quitar=huecos)})
+    assert r["clima"]["anios"] == [2011, 2013, 2014]
+    assert any("2012" in a for a in r["avisos"])
+
+
+def test_resumen_y_umbrales():
+    c = desde_recogida({"power": power()})["clima"]
+    assert c["resumen"]["lluvia_primavera_media_40"] == 92.0
+    assert c["umbral_primavera_seca_mm"] > 0
+    assert c["umbral_primavera_humeda_mm"] > c["umbral_primavera_seca_mm"]
+
+
+# ---------------------------------------------------------------------------
+# Suelo
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("arcilla, arena, limo, esperada", [
+    (5, 90, 5, "arenosa"),
+    (14, 62, 24, "franco-arenosa"),
+    (20, 40, 40, "franca"),
+    (10, 20, 70, "franco-limosa"),
+    (5, 5, 90, "limosa"),
+    (25, 55, 20, "franco-arcillo-arenosa"),
+    (28, 34, 38, "franco-arcillosa"),
+    (32, 10, 58, "franco-arcillo-limosa"),
+    (38, 50, 12, "arcillo-arenosa"),
+    (45, 10, 45, "arcillo-limosa"),
+    (55, 20, 25, "arcillosa"),
+])
+def test_textura_usda(arcilla, arena, limo, esperada):
+    assert textura_usda(arcilla, arena, limo) == esperada
+
+
+def test_suelo_con_nombres_y_unidades_del_contrato():
+    s = desde_recogida({"soilgrids": soilgrids()})["suelo"]
+    assert s["ph"] == 8.0
+    assert s["calizo"] is True
+    assert s["arcilla_pct"] == 24.77
+    assert s["textura"] == "franca"
+    assert s["agua_util_pct"] == pytest.approx(33.9 - 15.52, abs=0.01)
+
+
+def test_suelo_acido_no_es_calizo():
+    s = desde_recogida({"soilgrids": soilgrids(phh2o=6.3)})["suelo"]
+    assert s["calizo"] is False
+
+
+def test_suelo_sin_ph_no_se_evalua():
+    r = desde_recogida({"soilgrids": soilgrids(phh2o=None)})
+    assert r["suelo"] is None
+    assert any("pH" in a for a in r["avisos"])
+
+
+# ---------------------------------------------------------------------------
+# SIGPAC, errores de fuentes y conexión con el motor
+# ---------------------------------------------------------------------------
+
+def test_sigpac():
+    s = desde_recogida({"sigpac": sigpac()})["sigpac"]
+    assert s["referencia_sigpac"] == "47-136-0-0-2-12-2"
+    assert s["riego"] == "secano"
+    assert s["pendiente_media_pct"] == 3.1
+    assert desde_recogida({"sigpac": sigpac(coef=1)})["sigpac"]["riego"] == "regadio"
+
+
+def test_fuente_con_error_sale_como_none_y_avisa():
+    r = desde_recogida({"power": error("power"), "soilgrids": error("soilgrids"),
+                        "modis": error("modis"), "imerg": error("imerg")})
+    assert r["clima"] is None and r["suelo"] is None
+    assert r["vegetacion"] is None and r["lluvia_imerg_mensual_mm"] is None
+    assert len(r["avisos"]) == 4
+
+
+def test_de_recogida_al_motor():
+    datos = desde_recogida({"power": power(), "soilgrids": soilgrids(), "sigpac": sigpac()})
+    parcela = {"rotacion_actual": ["trigo", "cebada", "trigo"],
+               "riego": datos["sigpac"]["riego"], "prioridad": "ganar"}
+    r = run_motor(parcela, datos["suelo"], datos["clima"])
+    assert r["ranking"]
+    assert {d["cultivo"] for d in r["descartadas"]} == {"altramuz"}   # pH 8 y calizo
+    assert all(i["anios_buenos_40"] <= 4 for i in r["ranking"])
+
+
+def test_motor_aguanta_todas_las_fuentes_caidas():
+    datos = desde_recogida({"power": error("power"), "soilgrids": error("soilgrids")})
+    r = run_motor({"prioridad": "ganar"}, datos["suelo"], datos["clima"] or {})
+    assert len(r["ranking"]) == 6
