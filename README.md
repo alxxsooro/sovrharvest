@@ -43,4 +43,28 @@ All agronomic parameters, prices and thresholds live in `modelo/parametros.py` w
 
 Planned next steps: SMOS 1 km soil moisture (BEC-CSIC), NASA SMAP, future-climate scenarios (NEX-GDDP-CMIP6), and free parcel selection on a map.
 
+## Data collection API (`datos/servidor.py`)
+
+A small FastAPI wrapper around `datos/recogida.py` so a frontend or teammate can request a parcel by its SIGPAC reference. It returns the fast sources first and keeps collecting the slow ones in the background.
+
+```
+pip install fastapi uvicorn requests h5py
+cd datos
+uvicorn servidor:app --port 8000
+```
+
+(`fastapi` defines the endpoints, `uvicorn` is the server that runs them; you must run it from `datos/` because `servidor.py` imports `recogida`.)
+
+| Request | What it does |
+|---|---|
+| `GET /recinto/{referencia}` | Looks up SIGPAC, launches the four sources in parallel, waits up to `?espera=25` seconds for POWER and SoilGrids, and answers with whatever is ready |
+| `GET /recinto/{referencia}/estado` | Lightweight status of each source, for polling |
+| `GET /recinto/{referencia}?refrescar=true` | Restarts the collection |
+
+Example: `curl "http://localhost:8000/recinto/47-136-0-0-2-12-2"`.
+
+Each source in `fuentes` has `estado`: `pendiente`, `ok` or `error`. Repeat the call until `completo` is `true`. IMERG and MODIS are the slow ones (minutes; MODIS ~50 s per date). Raw responses are not returned; they are saved in `salida/{referencia}/{fuente}_bruto.json`. Non-dryland or non-arable parcels come back as `descartado` with the reasons.
+
+Notes: IMERG needs the `EARTHDATA_TOKEN` environment variable (without it, only that source reports an error). Jobs are cached in memory, so a restart loses them. Years default to 2015 through last year (`DESDE`/`HASTA` in `servidor.py`).
+
 ## Project structure
