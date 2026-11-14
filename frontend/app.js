@@ -111,8 +111,9 @@ function crearMapa(id) {
   const recintosFega = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
   const base = L.layerGroup([satelite, nombresSat]).addTo(mapa);
   recintosJunta.addTo(mapa);
-  L.control.layers({ "Satélite": base, "Mapa de carreteras": calles }, { "Parcelas SIGPAC (Junta CyL)": recintosJunta, "Parcelas SIGPAC (Ministerio)": recintosFega }, { position: "topright", collapsed: false }).addTo(mapa);
+  L.control.layers({ "Satélite": base, "Mapa de carreteras": calles }, { "Parcelas SIGPAC (Junta CyL)": recintosJunta, "Parcelas SIGPAC (Ministerio)": recintosFega }, { position: "topright", collapsed: true }).addTo(mapa);
   L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+  L.control.scale({ position: "bottomleft", imperial: false }).addTo(mapa);
   estado.mapas[id] = mapa;
   return mapa;
 }
@@ -120,6 +121,7 @@ function crearMapa(id) {
 async function pintarCastilla(id, codigoResaltado) {
   const mapa = crearMapa(id);
   const geo = await cargarProvincias();
+  geoCyl = geo;
   if (estado.capas[id]) estado.capas[id].remove();
   const anillos = [];
   geo.features.forEach((f) => {
@@ -137,6 +139,20 @@ async function pintarCastilla(id, codigoResaltado) {
   });
   estado.capas[id] = L.layerGroup([mascara, provincias]).addTo(mapa);
   return { mapa, provincias };
+}
+
+// Mini mapa de Castilla y León con la provincia y el punto de la parcela
+let geoCyl = null;
+function localizadorSVG(p) {
+  if (!geoCyl) return "";
+  const W = 180, H = 130, x0 = -7.1, x1 = -1.75, y0 = 40.05, y1 = 43.25;
+  const k = Math.cos((41.6 * Math.PI) / 180);
+  const sx = W / ((x1 - x0) * k), sy = H / (y1 - y0), s = Math.min(sx, sy);
+  const X = (lon) => (lon - x0) * k * s, Y = (lat) => (y1 - lat) * s;
+  const path = (f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map((pol) => pol.map((r) => "M" + r.map(([lo, la]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join("L") + "Z").join("")).join("");
+  const provs = geoCyl.features.map((f) => `<path d="${path(f)}" class="${Number(f.properties.codigo) === Number(p.referencia.provincia) ? "loc-prov loc-prov--si" : "loc-prov"}"/>`).join("");
+  const prov = geoCyl.features.find((f) => Number(f.properties.codigo) === Number(p.referencia.provincia));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tu parcela está en ${esc(prov?.properties.nombre || "Castilla y León")}">${provs}<circle cx="${X(p.centro.lon).toFixed(1)}" cy="${Y(p.centro.lat).toFixed(1)}" r="5" class="loc-punto"/></svg><span>${esc(prov?.properties.nombre || "")}</span>`;
 }
 
 function dibujarRecinto(mapa, parcela, color, etiqueta) {
@@ -236,7 +252,7 @@ function pedirIntro() {
 
 function pintarIntro(p) {
   if (!intro.desde || !intro.hasta) return;
-  const t = suave(tope((p - 0.12) / 0.58));
+  const t = suave(tope((p - 0.04) / 0.6));
   const a = intro.desde, b = intro.hasta;
   intro.mapa.setView([a.centro.lat + (b.centro.lat - a.centro.lat) * t, a.centro.lng + (b.centro.lng - a.centro.lng) * t], a.zoom + (b.zoom - a.zoom) * t, { animate: false });
   intro.regiones.eachLayer((c) => {
@@ -246,14 +262,14 @@ function pintarIntro(p) {
       : { color: "#f3f1e6", weight: 0.8, opacity: 0.55 - 0.35 * t, fillColor: "#0f1811", fillOpacity: 0.6 * t });
   });
   $("#intro-velo").style.opacity = String(0.5 - 0.3 * t);
-  const t1 = 1 - tope((p - 0.06) / 0.16);
+  const t1 = 1 - tope((p - 0.02) / 0.16);
   $("#intro-1").style.opacity = String(t1);
   $("#intro-1").style.transform = `translateY(calc(${window.innerWidth > 860 ? "-50%" : "0px"} - ${(1 - t1) * 40}px))`;
   $("#intro-1").style.visibility = t1 < 0.02 ? "hidden" : "visible";
-  const t2 = tope((p - 0.34) / 0.12) * (1 - tope((p - 0.66) / 0.1));
+  const t2 = tope((p - 0.24) / 0.12) * (1 - tope((p - 0.56) / 0.1));
   $("#intro-2").style.opacity = String(t2);
   $("#intro-2").style.visibility = t2 < 0.02 ? "hidden" : "visible";
-  $("#acceso").classList.toggle("visible", p > 0.78);
+  $("#acceso").classList.toggle("visible", p > 0.66);
 }
 
 function irAlAcceso() {
@@ -282,22 +298,22 @@ async function mostrarParcela() {
   const p = estado.parcela;
   estado.lugar = p.lugar;
   $("#ficha-parcela").innerHTML = `
+    <p class="ficha-parcela__lugar">${ico("i-pin")} ${esc(p.lugar)}</p>
     <h1>Tu parcela</h1>
     ${refHTML(p.referencia)}
-    <dl>
-      <dt>Dónde</dt><dd>${esc(p.lugar)}</dd>
-      <dt>Superficie</dt><dd>${num(p.superficie_ha)} ha</dd>
-      <dt>Uso</dt><dd>${esc(p.uso_texto || p.uso_sigpac || "")}</dd>
-      <dt>Riego</dt><dd>${p.regadio ? "Regadío" : "Secano"}</dd>
-    </dl>
+    <div class="ficha-datos">
+      <div><strong>${num(p.superficie_ha)}</strong><span>hectáreas</span></div>
+      <div><strong>${p.regadio ? "Regadío" : "Secano"}</strong><span>${esc(p.uso_texto || p.uso_sigpac || "")}</span></div>
+    </div>
     <div class="botones">
-      <button type="button" class="btn btn--oscuro" id="btn-acercar">Ver mi parcela de cerca</button>
-      <button type="button" class="btn btn--claro" id="btn-region">Ver Castilla y León</button>
+      <button type="button" class="btn btn--oscuro" id="btn-acercar">${ico("i-lupa")} De cerca</button>
+      <button type="button" class="btn btn--claro" id="btn-region">Toda la región</button>
     </div>`;
   document.querySelector(`#formulario input[name=riego][value=${p.regadio ? "regadio" : "secano"}]`).checked = true;
   const { mapa } = await pintarCastilla("mapa-parcela", p.referencia.provincia);
   if (estado.capas.recinto) estado.capas.recinto.remove();
-  estado.capas.recinto = dibujarRecinto(mapa, p, "#b83a2c", "Tu parcela");
+  estado.capas.recinto = dibujarRecinto(mapa, p, "#b83a2c", `Tu parcela · ${num(p.superficie_ha)} ha`);
+  $("#localizador").innerHTML = localizadorSVG(p);
   const limites = L.geoJSON(p.geometria).getBounds();
   const hueco = window.innerWidth > 860 ? { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] } : { padding: [30, 30] };
   const acercar = () => mapa.flyToBounds(limites, { maxZoom: 17, duration: SIN_MOVIMIENTO ? 0 : 1.6, ...hueco });
@@ -399,44 +415,35 @@ function pintarVeredicto(d) {
   const actual = d.rotacion_actual;
   const top = d.ranking?.[0];
   const pn = d.economia?.precio_n;
-  let titulo, razones = [];
   const dif = top ? valor(top, d) - actual.valor_eur_ha_3c : 0;
-  if (top && dif > 0) {
-    titulo = `Te conviene meter ${nombre(top.cultivo).toLowerCase()} en tu rotación`;
-    razones.push(`Ganarías unos ${eur(dif)} más por hectárea en tres campañas.`);
-    const buenos = (top.factores ? FACTORES.filter((f) => top.factores[f.id]?.nivel === "bien" && f.id !== "dinero").map((f) => top.factores[f.id].texto) : top.motivos);
-    razones.push(...buenos.slice(0, 2));
-    razones.push(`Deja unos ${top.credito_n_kg_ha} kg de nitrógeno: abono que no compras para el cereal siguiente.`);
-  } else {
-    titulo = "Por ahora, te conviene seguir con tu rotación";
-    razones.push("Ninguna legumbre mejora lo que ganas ahora en tu parcela.", "Vuelve a mirarlo si sube el precio del abono o cambia el clima.");
-  }
-  const filas = [{ n: "Tu rotación actual", v: actual.valor_eur_ha_3c, c: "" }, ...(d.ranking || []).map((l, i) => ({ n: `Con ${nombre(l.cultivo).toLowerCase()}`, v: valor(l, d), c: i === 0 && dif > 0 ? "barra-eur--top" : "barra-eur--leg" }))];
+  const conviene = top && dif > 0;
+  const titulo = conviene ? `Mete ${nombre(top.cultivo).toLowerCase()} en tu rotación` : "Sigue con tu rotación por ahora";
+  const cifras = conviene
+    ? [[`+${eur(dif)}`, "por hectárea en 3 campañas"], [`${top.anios_buenos_15} de 15`, "años buenos recientes"], [`${top.credito_n_kg_ha} kg`, "de nitrógeno gratis"]]
+    : [["0 €", "ninguna legumbre mejora lo que ganas"], ["", ""], ["", ""]];
+  const filas = [{ n: "Lo de ahora", v: actual.valor_eur_ha_3c, c: "" }, ...(d.ranking || []).map((l, i) => ({ n: nombre(l.cultivo), v: valor(l, d), c: i === 0 && conviene ? "barra-eur--top" : "barra-eur--leg" }))];
   const max = Math.max(...filas.map((f) => f.v)) * 1.05;
   let eq = "";
   if (top && top.credito_n_kg_ha > 0) {
     const e = (actual.valor_eur_ha_3c - top.valor_base_eur_ha_3c) / top.credito_n_kg_ha;
-    eq = e <= 0 ? ` Con ${nombre(top.cultivo).toLowerCase()} compensa aunque el abono estuviera muy barato.`
-      : e < precioN(d) ? ` Dejaría de compensar si el abono bajara de ${num(e, 2)} €/kg de nitrógeno.`
-      : ` Empezaría a compensar si el abono subiera de ${num(e, 2)} €/kg de nitrógeno.`;
+    eq = e <= 0 ? `Compensa aunque el abono estuviera muy barato.` : e < precioN(d) ? `Dejaría de compensar si el abono bajara de ${num(e, 2)} €/kg de nitrógeno.` : `Compensaría si el abono subiera de ${num(e, 2)} €/kg de nitrógeno.`;
   }
   $("#veredicto").innerHTML = `
-    <div>
+    <div class="veredicto__principal">
       <p class="veredicto__lugar">${ico("i-pin")} ${esc(lugar)}</p>
       <h2 id="t-veredicto">${esc(titulo)}</h2>
-      <ul class="veredicto__razones">${razones.map((r) => `<li>${ico("i-ok")}<span>${esc(r)}</span></li>`).join("")}</ul>
+      <div class="cifras-grandes">${cifras.filter((c) => c[0]).map(([v, t]) => `<div><strong>${esc(v)}</strong><span>${esc(t)}</span></div>`).join("")}</div>
       ${alternativasHTML(d)}
     </div>
     <div class="dinero">
-      <h3>Lo que ganarías en 3 campañas</h3>
-      <p class="sub">Euros por hectárea, sumando el abono que ahorras</p>
+      <h3>Euros por hectárea en 3 campañas</h3>
       ${filas.map((f) => `<div class="barra-eur ${f.c}"><span>${esc(f.n)}</span><div class="barra-eur__pista"><div class="barra-eur__relleno" style="width:${(f.v / max) * 100}%"></div></div><strong>${eur(f.v)}</strong></div>`).join("")}
-      <p class="precio-n">Abono nitrogenado a <strong>${num(precioN(d), 2)} €/kg de nitrógeno</strong>${pn ? ` (${esc(pn.producto)} a ${num(pn.precio_producto_eur_t, 0)} €/t, ${esc(pn.tipo.charAt(0).toLowerCase() + pn.tipo.slice(1))}). Fuente: ${pn.url ? `<a href="${esc(pn.url)}" target="_blank" rel="noopener">${esc(pn.fuente)}</a>` : esc(pn.fuente)}.` : "."}${esc(eq)}</p>
+      <p class="precio-n">Abono a <strong>${num(precioN(d), 2)} €/kg N</strong>, precio de mercado${pn?.fecha ? ` (${esc(pn.fecha.slice(0, 7).split("-").reverse().join("/"))})` : ""}${pn?.url ? ` · <a href="${esc(pn.url)}" target="_blank" rel="noopener">fuente</a>` : ""}</p>
       <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
-        <li>Primero quitamos las legumbres que no aguantan tu tierra (pH, cal, encharcamiento).</li>
-        <li>Con 40 años de clima de NASA contamos los años en que cada una habría ido mal por sequía, calor o heladas. Los últimos 15 años cuentan la mitad, para reflejar el clima de ahora.</li>
-        <li>Calculamos los euros de 3 campañas: cosecha × precio − costes + el abono que ahorra el cereal siguiente + la ayuda de la PAC por rotar.</li>
-        <li>Ordenamos según lo que te importa: ganar más (euros), arriesgar menos (pesan más los años buenos) o cuidar tu tierra (pesa la materia orgánica).</li>
+        <li>Quitamos las legumbres que no aguantan tu tierra.</li>
+        <li>Contamos los años malos de cada una por sequía, calor o heladas. Los últimos 15 años pesan la mitad.</li>
+        <li>Sumamos 3 campañas: cosecha × precio − costes + abono ahorrado + ayuda PAC.</li>
+        ${eq ? `<li>${esc(eq)}</li>` : ""}
       </ol></details>
     </div>`;
 }
@@ -445,22 +452,18 @@ function alternativasHTML(d) {
   const ins = insignias(d), top = d.ranking?.[0];
   if (!top) return "";
   const busca = (c) => d.ranking.find((l) => l.cultivo === c);
-  const lineas = [];
   const seg = busca(ins.segura), tie = busca(ins.tierra);
-  lineas.push(seg.cultivo === top.cultivo
-    ? `<p><span class="insignia insignia--segura">${ico("i-gota")}La más segura</span><span>Además es la que menos falla: buena en ${seg.anios_buenos_15} de los últimos 15 años.</span></p>`
-    : `<p><span class="insignia insignia--segura">${ico("i-gota")}Si prefieres ir a lo seguro</span><span>${esc(nombre(seg.cultivo))}: buena en ${seg.anios_buenos_15} de los últimos 15 años (la ${esc(nombre(top.cultivo).toLowerCase())}, en ${top.anios_buenos_15}).</span></p>`);
-  lineas.push(tie.cultivo === top.cultivo
-    ? `<p><span class="insignia insignia--tierra">${ico("i-suelo")}La mejor para tu tierra</span><span>También es la que más mejora tu tierra: deja unos ${tie.credito_n_kg_ha} kg de nitrógeno.</span></p>`
-    : `<p><span class="insignia insignia--tierra">${ico("i-suelo")}Si quieres mejorar tu tierra</span><span>${esc(nombre(tie.cultivo))}: deja unos ${tie.credito_n_kg_ha} kg de nitrógeno y le va bien a tu suelo.</span></p>`);
-  return `<div class="alternativas">${lineas.join("")}</div>`;
+  return `<div class="alternativas">
+    <div class="alt"><span class="insignia insignia--segura">${ico("i-gota")}La más segura</span><strong>${esc(nombre(seg.cultivo))}</strong><span>${seg.anios_buenos_15} de 15 años buenos</span></div>
+    <div class="alt"><span class="insignia insignia--tierra">${ico("i-suelo")}La mejor para tu tierra</span><strong>${esc(nombre(tie.cultivo))}</strong><span>${tie.credito_n_kg_ha} kg de nitrógeno</span></div>
+  </div>`;
 }
 
 function celda(f, l) {
   const fa = l.factores?.[f.id];
-  if (!fa) return `<td data-col="${esc(l.cultivo)}"><div class="nivel nivel--nd">Sin dato</div></td>`;
+  if (!fa) return `<td data-col="${esc(l.cultivo)}"><div class="nivel nivel--nd">—</div></td>`;
   const n = NIVELES[fa.nivel] || NIVELES.regular;
-  return `<td data-col="${esc(l.cultivo)}"><div class="nivel nivel--${esc(fa.nivel)}">${ico(n.ico)}<span><b>${n.palabra}</b>${esc(fa.texto)}</span></div></td>`;
+  return `<td data-col="${esc(l.cultivo)}"><div class="nivel nivel--${esc(fa.nivel)}" data-globo="${esc(fa.texto)}" tabindex="0" aria-label="${esc(`${n.palabra}: ${fa.texto}`)}">${ico(n.ico)}<b>${n.palabra}</b></div></td>`;
 }
 
 function pintarComparar(d) {
@@ -474,7 +477,7 @@ function pintarComparar(d) {
   }).join("") + desc.map((x) => `<th scope="col"><div class="col-leg col-leg--descartada"><span class="puesto puesto--no">No apta</span><strong>${esc(x.nombre)}</strong><small>Descartada</small></div></th>`).join("");
   const filas = FACTORES.map((f) => `<tr><th scope="row" class="fila-factor">${ico(f.ico)}${esc(f.nombre)}</th>${ranking.map((l) => celda(f, l)).join("")}${desc.map((x) => {
     const toca = x.factor === f.id || (x.factor === "mercado" && f.id === "dinero");
-    return `<td>${toca ? `<div class="nivel nivel--mal">${ico("i-mal")}<span><b>No apta</b>${esc(x.motivo)}</span></div>` : `<div class="nivel nivel--nd">—</div>`}</td>`;
+    return `<td>${toca ? `<div class="nivel nivel--mal" data-globo="${esc(x.motivo)}" tabindex="0" aria-label="${esc(`No apta: ${x.motivo}`)}">${ico("i-mal")}<b>No apta</b></div>` : `<div class="nivel nivel--nd">—</div>`}</td>`;
   }).join("")}</tr>`).join("");
   $("#comparar").innerHTML = `<thead><tr><td></td>${cab}</tr></thead><tbody>${filas}</tbody>`;
   $("#comparar").querySelectorAll("button.col-leg").forEach((b) => b.addEventListener("click", () => {
@@ -530,21 +533,21 @@ function pintarPrimaveras(c) {
   const medLluvia = (t) => (t.length ? t.reduce((a, x) => a + x.v, 0) / t.length : 0);
   $("#primaveras").innerHTML = `
     <div class="tira-bloque">
-      <div class="tira-titulo"><h3>${ico("i-gota")} Lluvia de marzo a mayo, desde ${lluvia[0].a} ${tip("seca")}</h3></div>
+      <div class="tira-titulo"><h3>${ico("i-gota")} Lluvia en primavera ${tip("seca")}</h3></div>
       ${tira(lluvia, catLluvia, (v) => `${num(v, 0)} mm de lluvia en primavera`)}
       <div class="leyenda-tira"><span><i style="background:var(--amapola)"></i>Seca (menos de ${seca} mm)</span><span><i style="background:#a7c49a"></i>Normal</span><span><i style="background:var(--cielo)"></i>Húmeda (más de ${humeda} mm)</span></div>
     </div>
     ${calor.length ? `<div class="tira-bloque">
-      <div class="tira-titulo"><h3>${ico("i-sol")} Días de más de 30 °C en mayo, desde ${calor[0].a} ${tip("flor")}</h3></div>
+      <div class="tira-titulo"><h3>${ico("i-sol")} Calor en mayo ${tip("flor")}</h3></div>
       ${tira(calor, catCalor, (v) => `${v} días de más de 30 °C en mayo`)}
       <div class="leyenda-tira"><span><i style="background:var(--rastrojo)"></i>Ninguno</span><span><i style="background:#e3b85c"></i>De 1 a 3 días</span><span><i style="background:var(--amapola)"></i>Más de 3 días</span></div>
     </div>` : ""}
     <div class="conclusion">
-      <div><strong>${pct(lluvia, (v) => v < seca, cl, lluvia.length)} %</strong>de las primaveras de los últimos 15 años fueron secas. Entre ${lluvia[0].a} y ${lluvia[cl - 1]?.a}, el ${pct(lluvia, (v) => v < seca, 0, cl)} %.</div>
-      ${calor.length ? `<div><strong>${pct(calor, (v) => v > 3, cc, calor.length)} %</strong>de los mayos recientes tuvieron más de 3 días de calor fuerte. Entre ${calor[0].a} y ${calor[cc - 1]?.a}, el ${pct(calor, (v) => v > 3, 0, cc)} %.</div>` : ""}
-      <div><strong>${num(medLluvia(lluvia.slice(cl)), 0)} mm</strong>de lluvia media en primavera en los últimos 15 años, frente a ${num(medLluvia(lluvia), 0)} mm de media desde ${lluvia[0].a}.</div>
+      <div><strong>${pct(lluvia, (v) => v < seca, cl, lluvia.length)} %</strong>primaveras secas ahora<em>antes: ${pct(lluvia, (v) => v < seca, 0, cl)} %</em></div>
+      ${calor.length ? `<div><strong>${pct(calor, (v) => v > 3, cc, calor.length)} %</strong>mayos con calor fuerte ahora<em>antes: ${pct(calor, (v) => v > 3, 0, cc)} %</em></div>` : ""}
+      <div><strong>${num(medLluvia(lluvia.slice(cl)), 0)} mm</strong>de lluvia en primavera ahora<em>media desde ${lluvia[0].a}: ${num(medLluvia(lluvia), 0)} mm</em></div>
     </div>
-    <p class="nota">Fuente: ${esc(c.fuente)}. El clima es el de tu comarca (unos 50 km a la redonda). La lluvia tiene ${lluvia.length} años de datos; el calor, desde ${calor[0]?.a ?? "—"}.</p>`;
+    <p class="nota">"Ahora" son los últimos 15 años. Fuente: ${esc(c.fuente)}; clima de tu comarca (unos 50 km).</p>`;
 }
 
 function pintarSelectorPlan(d) {
@@ -582,8 +585,43 @@ function tramos(cultivo, cal) {
   });
 }
 
+// Riesgo de cada mes, a partir de lo que ha pasado en los últimos 15 años con datos
+function probabilidades(c) {
+  const ult = (vals) => (vals || []).filter((v) => v !== null && v !== undefined).slice(-15);
+  const frac = (vals, fn) => { const u = ult(vals); return u.length ? { p: u.filter(fn).length / u.length, n: u.filter(fn).length, de: u.length } : { p: 0, n: 0, de: 0 }; };
+  const seca = c.umbral_primavera_seca_mm ?? 120;
+  return {
+    sequia: { ...frac(c.lluvia_primavera_mm, (v) => v < seca), meses: [3, 4, 5], ico: "i-gota", txt: "Primavera seca" },
+    calor: { ...frac(c.dias_calor_mayo_30, (v) => v > 3), meses: [5], ico: "i-sol", txt: "Más de 3 días de calor fuerte" },
+    tardia: { ...frac(c.heladas_tardias, (v) => v > 0), meses: [4, 5], ico: "i-hielo", txt: "Helada tardía" },
+    invierno: { ...frac(c.heladas_invierno_menos8, (v) => v > 0), meses: [12, 1, 2], ico: "i-hielo", txt: "Helada fuerte (menos de −8 °C)" }
+  };
+}
+
+function riesgosCultivo(cultivo, cal, prob) {
+  const info = cal[cultivo];
+  if (!info || !info.siembra?.length) return {};
+  const pos = (m) => MESES.indexOf(m);
+  const ini = Math.min(...info.siembra.map(pos)), fin = Math.max(...info.cosecha.map(pos));
+  const enCampo = (m) => pos(m) >= ini && pos(m) <= fin;
+  const flor = (m) => info.floracion.includes(m);
+  const leg = LEGUMINOSAS.includes(cultivo);
+  const out = {};
+  const suma = (m, clave, sev) => { if (sev >= 0.2) (out[m] ||= []).push({ clave, sev, ...prob[clave] }); };
+  MESES.forEach((m) => {
+    if (!enCampo(m)) return;
+    if (prob.sequia.meses.includes(m)) suma(m, "sequia", prob.sequia.p * (flor(m) ? 1 : 0.6));
+    if (prob.calor.meses.includes(m) && flor(m)) suma(m, "calor", prob.calor.p);
+    if (prob.tardia.meses.includes(m)) suma(m, "tardia", prob.tardia.p * (flor(m) ? 1 : 0.4));
+    if (leg && prob.invierno.meses.includes(m)) suma(m, "invierno", prob.invierno.p * 0.7);
+  });
+  Object.values(out).forEach((l) => l.sort((a, b) => b.sev - a.sev));
+  return out;
+}
+
 function pintarPlan(d) {
   const cal = d.calendario || {};
+  const prob = probabilidades(d.clima);
   let cultivos, leg = null;
   if (estado.plan === "__actual" || !estado.plan) cultivos = d.rotacion_actual.cultivos;
   else { leg = d.ranking.find((l) => l.cultivo === estado.plan); cultivos = leg.rotacion; }
@@ -591,26 +629,35 @@ function pintarPlan(d) {
   const meses = `<div class="meses"><span></span>${MESES.map((m) => `<span>${MES[m]}</span>`).join("")}</div>`;
   const filas = cultivos.map((c, i) => {
     const anio = CFG.CAMPANA_INICIAL + i;
-    let enlace = `<div class="campania"><div></div><div class="enlace-n enlace-n--vacio"></div></div>`;
-    if (i > 0 && LEGUMINOSAS.includes(cultivos[i - 1])) {
-      enlace = `<div class="campania"><div></div><div class="enlace-n">↓ La ${esc(nombre(cultivos[i - 1]).toLowerCase())} deja unos ${leg?.credito_n_kg_ha ?? "30-50"} kg de nitrógeno: el ${esc(nombre(c).toLowerCase())} necesita menos abono ${tip("n")}</div></div>`;
-    } else if (i > 1 && LEGUMINOSAS.includes(cultivos[i - 2])) {
-      enlace = `<div class="campania"><div></div><div class="enlace-n">↓ Todavía nota el efecto de la ${esc(nombre(cultivos[i - 2]).toLowerCase())}</div></div>`;
-    }
-    // marca de "hoy" si cae dentro de esta campaña (octubre de anio a septiembre de anio+1)
+    let enlace = "";
+    if (i > 0 && LEGUMINOSAS.includes(cultivos[i - 1])) enlace = `<div class="campania campania--enlace"><div></div><div class="enlace-n"><span class="chip-n">↓ +${leg?.credito_n_kg_ha ?? "30-50"} kg N gratis</span></div></div>`;
+    else if (i > 1 && LEGUMINOSAS.includes(cultivos[i - 2])) enlace = `<div class="campania campania--enlace"><div></div><div class="enlace-n"><span class="chip-n chip-n--suave">↓ aún nota la legumbre</span></div></div>`;
+    else if (i > 0) enlace = `<div class="campania campania--enlace"><div></div><div class="enlace-n enlace-n--vacio"></div></div>`;
     let marca = "";
     const m = hoy.getMonth() + 1, a = hoy.getFullYear();
-    const dentro = (a === anio && m >= 10) || (a === anio + 1 && m <= 9);
-    if (dentro) {
-      const p = (MESES.indexOf(m) + (hoy.getDate() - 1) / 30) / 12 * 100;
-      marca = `<span class="hoy" style="left:${p}%"></span>`;
-    }
-    const franja = tramos(c, cal).map((t) => `<div class="tramo tramo--${t.tipo}" style="grid-column:${t.desde + 1} / span ${t.n}" title="${esc(nombre(c))}">${t.ic ? ico(t.ic) : ""}${t.n >= 2 || t.tipo !== "rastrojo" ? esc(t.txt) : ""}</div>`).join("");
-    return `${i > 0 ? enlace : ""}<div class="campania"><div class="campania__nombre"><strong>${esc(nombre(c))}</strong><span>Campaña ${anio}-${String(anio + 1).slice(2)}</span></div><div class="franja-marco"><div class="franja">${franja}</div>${marca}</div></div>`;
+    if ((a === anio && m >= 10) || (a === anio + 1 && m <= 9)) marca = `<span class="hoy" style="left:${((MESES.indexOf(m) + (hoy.getDate() - 1) / 30) / 12) * 100}%"></span>`;
+    const franja = tramos(c, cal).map((t) => `<div class="tramo tramo--${t.tipo}" style="grid-column:${t.desde + 1} / span ${t.n}">${t.ic ? ico(t.ic) : ""}${t.n >= 2 || t.tipo !== "rastrojo" ? `<span>${esc(t.txt)}</span>` : ""}</div>`).join("");
+    const r = riesgosCultivo(c, cal, prob);
+    const carril = MESES.map((mm) => {
+      const lista = (r[mm] || []).slice(0, 2);
+      if (!lista.length) return `<div class="riesgo-celda"></div>`;
+      return `<div class="riesgo-celda">${lista.map((x) => {
+        const nivel = x.sev >= 0.5 ? "alto" : x.sev >= 0.3 ? "medio" : "bajo";
+        const texto = `${MES[mm]} · ${x.txt}: ${x.n} de ${x.de} años recientes`;
+        return `<span class="riesgo riesgo--${nivel}" tabindex="0" data-globo="${esc(texto)}" aria-label="${esc(texto)}">${ico(x.ico)}</span>`;
+      }).join("")}</div>`;
+    }).join("");
+    return `${enlace}<div class="campania"><div class="campania__nombre"><strong>${esc(nombre(c))}</strong><span>${anio}-${String(anio + 1).slice(2)}</span></div><div class="franja-marco"><div class="franja">${franja}</div>${marca}</div></div>
+      <div class="campania campania--riesgo"><div class="campania__riesgo">Riesgo</div><div class="carril">${carril}</div></div>`;
   }).join("");
-  $("#plan").innerHTML = `<div class="meses-y-filas">${meses}${filas}</div>
-    <div class="leyenda-plan"><span><i style="background:var(--veza)"></i>Legumbre</span><span><i style="background:var(--trigo)"></i>Cereal u otro cultivo</span><span><i style="background:var(--amapola)"></i>Floración: el momento delicado ${tip("flor")}</span><span><i style="background:var(--rastrojo)"></i>Rastrojo ${tip("rastrojo")}</span></div>`;
-  $("#plan-nota").textContent = (cal.nota || "").replace(/\s*\(1 = enero\)/, "") + ". La línea negra marca el día de hoy.";
+  $("#plan").innerHTML = `<div class="plan-marco">${meses}${filas}</div>
+    <div class="leyenda-plan">
+      <span><i style="background:var(--veza)"></i>Legumbre</span><span><i style="background:var(--trigo)"></i>Cereal</span><span><i style="background:var(--amapola)"></i>Flor</span><span><i class="rayado"></i>Rastrojo ${tip("rastrojo")}</span>
+      <span class="leyenda-plan__sep"></span>
+      <span><b class="riesgo riesgo--leyenda">${ico("i-gota")}</b>Sequía</span><span><b class="riesgo riesgo--leyenda">${ico("i-sol")}</b>Calor</span><span><b class="riesgo riesgo--leyenda">${ico("i-hielo")}</b>Helada</span>
+      <span class="escala-riesgo"><i class="riesgo--alto"></i>A menudo <i class="riesgo--medio"></i>A veces <i class="riesgo--bajo"></i>Rara vez</span>
+    </div>`;
+  $("#plan-nota").textContent = "Toca un icono de riesgo para ver cuántos años pasó. Meses orientativos para secano de Castilla y León.";
 }
 
 // Rangos de pH de cada legumbre: Univ. de León, Vida Rural 2009
@@ -624,23 +671,23 @@ function pintarTierra(s) {
   // pH y cal
   const tipo = s.calizo ? "caliza" : s.ph < 6.5 ? "ácida" : "neutra";
   claves.push({ ico: "i-suelo", titulo: `Tierra ${tipo}`, dato: `pH ${num(s.ph)}`,
-    texto: s.calizo ? "Con tanta cal, el guisante puede amarillear (clorosis) y el altramuz no prospera." : s.ph < 6.5 ? "En tierra ácida sufren el garbanzo y las habas; el altramuz y el guisante van bien." : "Casi todas las legumbres aguantan este pH.",
+    texto: s.calizo ? "El guisante puede amarillear y el altramuz no vale." : s.ph < 6.5 ? "Sufren el garbanzo y las habas." : "Le valen casi todas las legumbres.",
     extra: legs(valen, noValen) });
   // agua
-  const agua = cl >= 35 ? { t: "Guarda bien el agua", x: "Aguanta mejor una primavera seca, pero se encharca si llueve mucho: cuidado con el garbanzo y la lenteja, que no soportan el encharcamiento." }
-    : ar >= 55 ? { t: "Se seca rápido", x: "El agua se va enseguida, así que una primavera seca se nota más. Mejor legumbres resistentes a la sequía, como los yeros, la lenteja o el garbanzo." }
-    : { t: "Agua equilibrada", x: "Ni se encharca ni se seca enseguida. No limita la elección de legumbre." };
+  const agua = cl >= 35 ? { t: "Guarda bien el agua", x: "Aguanta la sequía, pero se encharca: ojo con garbanzo y lenteja." }
+    : ar >= 55 ? { t: "Se seca rápido", x: "La sequía se nota más: mejor yeros, lenteja o garbanzo." }
+    : { t: "Agua equilibrada", x: "Ni se encharca ni se seca enseguida." };
   claves.push({ ico: "i-gota", titulo: agua.t, dato: `${cl} % de arcilla, ${ar} % de arena`, texto: agua.x });
   // materia orgánica
   const co = s.carbono_organico_g_kg;
   claves.push(co < 10
-    ? { ico: "i-brote", titulo: "Le falta materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Es tierra cansada. Una legumbre en la rotación la ayuda: sus raíces y restos alimentan la tierra y la hacen más esponjosa." }
-    : co < 20 ? { ico: "i-brote", titulo: "Materia orgánica media", dato: `${num(co)} g/kg de carbono`, texto: "Está correcta. Rotar con legumbre ayuda a mantenerla." }
-    : { ico: "i-brote", titulo: "Buena materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Tierra rica. La legumbre aporta sobre todo nitrógeno." });
+    ? { ico: "i-brote", titulo: "Le falta materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Tierra cansada: una legumbre la ayuda a recuperarse." }
+    : co < 20 ? { ico: "i-brote", titulo: "Materia orgánica media", dato: `${num(co)} g/kg de carbono`, texto: "Correcta. La legumbre ayuda a mantenerla." }
+    : { ico: "i-brote", titulo: "Buena materia orgánica", dato: `${num(co)} g/kg de carbono`, texto: "Tierra rica." });
   // nitrógeno
   if (s.nitrogeno_g_kg !== undefined) claves.push(s.nitrogeno_g_kg < 1
-    ? { ico: "i-euro", titulo: "Poco nitrógeno de reserva", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "El cereal depende mucho del abono que compras. Aquí el nitrógeno que deja una legumbre se nota más en el bolsillo." }
-    : { ico: "i-euro", titulo: "Nitrógeno de reserva normal", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "La legumbre te ahorrará abono igualmente, sobre todo el primer año de cereal." });
+    ? { ico: "i-euro", titulo: "Poco nitrógeno de reserva", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "Aquí el nitrógeno de la legumbre se nota más en el bolsillo." }
+    : { ico: "i-euro", titulo: "Nitrógeno de reserva normal", dato: `${num(s.nitrogeno_g_kg)} g/kg`, texto: "La legumbre te ahorrará abono igualmente." });
   $("#tierra").innerHTML = `
     <div class="composicion">
       <div class="composicion__barra" role="img" aria-label="Arena ${ar} %, limo ${li} %, arcilla ${cl} %">
@@ -649,7 +696,7 @@ function pintarTierra(s) {
       <div class="composicion__pie"><span>De qué está hecha tu tierra (${esc(s.textura)})</span><span>Fuente: ${esc(s.fuente || "SoilGrids")}</span></div>
     </div>
     <div class="claves-tierra">${claves.map((c) => `<article class="clave"><div class="clave__cabeza">${ico(c.ico)}<h3>${esc(c.titulo)}</h3></div><p class="clave__dato">${esc(c.dato)}</p><p>${esc(c.texto)}</p>${c.extra || ""}</article>`).join("")}</div>
-    <p class="nota">Lo que significa cada dato es orientativo. El fósforo y el potasio no se ven desde el satélite: para eso hace falta un análisis de tierra.</p>`;
+    <p class="nota">Orientativo. Fósforo y potasio: hace falta un análisis de tierra.</p>`;
 }
 
 // ---------- globos de ayuda ----------
@@ -658,6 +705,13 @@ function iniciarAyudas() {
   globo.className = "globo"; globo.hidden = true; document.body.appendChild(globo);
   document.addEventListener("pointerover", (e) => {
     const t = e.target.closest("[data-globo]");
+    if (!t) { globo.hidden = true; return; }
+    const r = t.getBoundingClientRect();
+    globo.textContent = t.dataset.globo; globo.hidden = false;
+    globo.style.left = `${r.left + r.width / 2}px`; globo.style.top = `${r.top}px`;
+  });
+  document.addEventListener("focusin", (e) => {
+    const t = e.target.closest?.("[data-globo]");
     if (!t) { globo.hidden = true; return; }
     const r = t.getBoundingClientRect();
     globo.textContent = t.dataset.globo; globo.hidden = false;

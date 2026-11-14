@@ -85,12 +85,13 @@
       <div class="parcela-hero">
         <div id="mapa-parcela" class="mapa" aria-label="Mapa de tu parcela"></div>
         <aside class="ficha-parcela" id="ficha-parcela" aria-label="Datos de tu parcela"></aside>
+        <div class="localizador" id="localizador" aria-hidden="false"></div>
       </div>
 
       <section class="bloque" id="paso-siembra" aria-labelledby="t-siembra">
         <div class="bloque__cabeza">
           <h2 id="t-siembra">¿Qué has sembrado en esta parcela?</h2>
-          <p class="entradilla">Con esto comparamos lo que haces ahora con las legumbres que mejor encajan en tu tierra. Buscamos lo que más dinero te deja, teniendo en cuenta los años que salen mal.</p>
+          <p class="entradilla">Las tres últimas campañas. Con eso lo comparamos con cada legumbre.</p>
         </div>
         <form id="formulario" class="cuestionario">
           <fieldset class="pregunta">
@@ -120,7 +121,7 @@
         <section class="bloque" aria-labelledby="t-comparar">
           <div class="bloque__cabeza">
             <h2 id="t-comparar">Cómo le iría a cada legumbre en tu parcela</h2>
-            <p class="entradilla">Toca una legumbre para ver la explicación completa.</p>
+            <p class="entradilla">Toca una casilla para ver el porqué.</p>
           </div>
           <div class="tabla-marco"><table class="comparar" id="comparar"></table></div>
           <div class="detalle" id="detalle" aria-live="polite"></div>
@@ -129,7 +130,7 @@
         <section class="bloque" aria-labelledby="t-primaveras">
           <div class="bloque__cabeza">
             <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
-            <p class="entradilla">La primavera decide la cosecha en secano. Cada casilla es un año en tu zona, según los satélites de NASA.</p>
+            <p class="entradilla">Cada casilla es un año en tu zona, medido por satélites de NASA.</p>
           </div>
           <div id="primaveras"></div>
         </section>
@@ -137,7 +138,7 @@
         <section class="bloque" aria-labelledby="t-plan">
           <div class="bloque__cabeza">
             <h2 id="t-plan">Tu plan, campaña a campaña</h2>
-            <p class="entradilla">Una legumbre un año deja abono gratis para el cereal de los años siguientes.</p>
+            <p class="entradilla">Qué hay en el campo cada mes y cuándo hay peligro.</p>
           </div>
           <div class="selector" id="selector-plan" role="tablist" aria-label="Elige el plan"></div>
           <div class="plan" id="plan"></div>
