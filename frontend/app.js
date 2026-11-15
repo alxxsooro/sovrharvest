@@ -189,7 +189,19 @@ function dibujarRecinto(mapa, parcela, color, etiqueta) {
   const c = parcela.centro;
   const marca = L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:${color}">${ico("i-pin")}</span>`, iconSize: [44, 44], iconAnchor: [22, 42] }), title: etiqueta, keyboard: false });
   marca.bindTooltip(etiqueta, { permanent: true, direction: "right", offset: [14, -22], className: "recinto-etiqueta" });
-  return L.layerGroup([capa, marca]).addTo(mapa);
+  const grupo = L.layerGroup([capa, marca]).addTo(mapa);
+  // Desde lejos el contorno se ve como una mancha roja: solo se pinta con el zoom cerca
+  // (durante el vuelo hacia la parcela aparece en cuanto se distingue su forma).
+  const ZOOM_CONTORNO = 13;
+  const ajustar = () => {
+    if (!mapa.hasLayer(grupo)) { mapa.off("zoom zoomend", ajustar); return; }
+    const ver = mapa.getZoom() >= ZOOM_CONTORNO;
+    if (ver && !grupo.hasLayer(capa)) { grupo.addLayer(capa); capa.bringToBack?.(); }
+    if (!ver && grupo.hasLayer(capa)) grupo.removeLayer(capa);
+  };
+  mapa.on("zoom zoomend", ajustar);
+  ajustar();
+  return grupo;
 }
 
 // ---------- pantallas ----------
@@ -598,6 +610,7 @@ async function analizar(ev, { quieto = false } = {}) {
     pintar(d);
     avisoEjemplo();
     cambiarPestana("reco", false);
+    completarPendientes(activa(), leerRotacion());
   } catch (e) {
     err.textContent = `No hemos podido analizar ${esMia(activa()) ? "tu parcela" : "esta parcela"}: ${e.message}.`;
     err.hidden = false;
@@ -607,6 +620,34 @@ async function analizar(ev, { quieto = false } = {}) {
     $("#resultados").classList.remove("resultados--cargando");
     if (location.hash === "#/recomendacion") { mostrarReco(); window.scrollTo(0, 0); }
   }
+}
+
+// La API responde con lo que ya tiene (POWER y SoilGrids esperan hasta 25 s) y deja en
+// "pendientes" lo que sigue descargándose: SoilGrids a veces tarda o falla a la primera,
+// y MODIS tarda minutos. Antes la web no volvía a preguntar, así que "Tu tierra" se
+// quedaba vacía. Ahora repite la petición cada pocos segundos hasta que esté todo.
+const ESPERAS_PENDIENTES = [5, 8, 12, 20, 30, 30, 45, 60, 60, 90]; // segundos (~6 min en total)
+function completarPendientes(parcela, rot, intento = 0) {
+  clearTimeout(estado.temporizadorPendientes);
+  const d = estado.datos;
+  if (!d?.pendientes?.length || intento >= ESPERAS_PENDIENTES.length) return;
+  estado.temporizadorPendientes = setTimeout(async () => {
+    if (activa() !== parcela || estado.datos !== d) return;   // cambió la parcela o se volvió a analizar
+    let n;
+    try { n = await cargarAnalisis(parcela, rot); } catch { return completarPendientes(parcela, rot, intento + 1); }
+    if (activa() !== parcela || estado.datos !== d) return;
+    const llegaSuelo = !d.suelo && n.suelo, llegaClima = !d.clima && n.clima;
+    estado.datos = n;
+    if (llegaSuelo || llegaClima) {
+      // El suelo y el clima cambian el ranking: se repinta todo, sin mover al usuario de pestaña
+      const pestana = ["reco", "sim", "san"].find((k) => $(`#tab-${k}`).getAttribute("aria-selected") === "true") || "reco";
+      pintar(n); avisoEjemplo(); cambiarPestana(pestana, false);
+    } else {
+      pintarTierra(n.suelo, n.pendientes);
+      if (n.vigilancia && !d.vigilancia) pintarVigor(n);
+    }
+    completarPendientes(parcela, rot, intento + 1);
+  }, ESPERAS_PENDIENTES[intento] * 1000);
 }
 
 // ---------- 3. resultados ----------
@@ -649,10 +690,11 @@ function pintar(d) {
   pintarPrimaveras(d.clima);
   pintarSelectorPlan(d);
   pintarPlan(d);
-  pintarTierra(d.suelo);
+  pintarTierra(d.suelo, d.pendientes);
   $("#avisos").innerHTML = "";
   estado.simLeg = null;
-  pintarSimulador(d); pintarSanidad(d); pintarCerealDespues(d);
+  pintarSimulador(d); pintarCerealDespues(d);
+  pintarVigor(d);
   estado.riesgoPintado = false;
 }
 
@@ -708,7 +750,7 @@ function pintarVeredicto(d) {
       <h3>Euros por hectárea en 3 campañas</h3>
       ${filas.map((f) => `<div class="barra-eur ${f.c}"><span>${esc(f.n)}</span><div class="barra-eur__pista"><div class="barra-eur__relleno" style="width:${(f.v / max) * 100}%"></div></div><strong>${eur(f.v)}</strong></div>`).join("")}
       <div class="precio-abono">
-        <p>¿Y si cambia el precio del abono? <span>Ahora ${num(precioMercado(d), 2)} €/kg de nitrógeno${pn?.fecha ? `, ${esc(pn.fecha.slice(0, 7).split("-").reverse().join("/"))}` : ""}${pn?.url ? ` · <a href="${esc(pn.url)}" target="_blank" rel="noopener">fuente</a>` : ""}</span></p>
+        <p>¿Y si cambia el precio del abono? <span>Ahora ${num(precioMercado(d), 2)} €/kg de nitrógeno${pn?.fecha ? `, ${esc(pn.fecha.slice(0, 7).split("-").reverse().join("/"))}` : ""}</span></p>
         <div class="precio-abono__opciones" role="radiogroup" aria-label="Precio del abono">${ESCENARIOS_N.map(([f, t, x]) => `<button type="button" role="radio" data-f="${f}" aria-checked="${(estado.factorN ?? 1) === f}" title="${x || ""}"><b>${t}</b><small>${num(precioMercado(d) * f, 2)} €/kg</small></button>`).join("")}</div>
       </div>
       <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
@@ -805,7 +847,7 @@ function pintarDetalle(d) {
         <span class="desglose__barra"><i style="width:${Math.round(l.nota[k] * 100)}%"></i></span><span class="desglose__txt"><b>${nivelTxt(l.nota[k])}</b>${x}</span></div>`).join("")}
     </div>
     <h4 class="detalle__sub">Por qué</h4>
-    <ul class="historia">${l.motivos.map((m) => `<li>${ico("i-brote")}<span>${esc(m)}</span></li>`).join("")}</ul>
+    <ul class="historia historia--corta">${l.motivos.slice(0, 4).map((m) => `<li>${ico("i-brote")}<span>${esc(m)}</span></li>`).join("")}</ul>
     <div class="ficha">
       <div class="ficha__item ${sinRiesgo ? "ficha__item--ok" : "ficha__item--riesgo"}"><b>${sinRiesgo ? "Riesgos" : "Lo que puede salir mal"}</b>${esc(l.riesgo_principal)}</div>
       <div class="ficha__item ficha__item--falta"><b>Lo que aún no sabemos</b><ul>${l.datos_que_faltan.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>
@@ -814,33 +856,42 @@ function pintarDetalle(d) {
 }
 
 function pintarPrimaveras(c) {
-  // Cada serie con sus propios años: la lluvia tiene 40; calor y heladas, desde 2000 (null antes)
-  const serie = (vals) => c.anios.map((a, i) => ({ a, v: vals?.[i] })).filter((x) => x.v !== null && x.v !== undefined);
-  const lluvia = serie(c.lluvia_primavera_mm), calor = serie(c.dias_calor_mayo_30);
-  const seca = c.umbral_primavera_seca_mm ?? 120, humeda = c.umbral_primavera_humeda_mm ?? 180;
-  const deCada10 = (t, fn) => (t.length ? Math.round((t.filter((x) => fn(x.v)).length / t.length) * 10) : 0);
-  const iconos = (n, clase) => `<span class="de10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? clase : ""}"></i>`).join("")}</span>`;
-  const mosaico = (t, cat, valor, unidad) => `<div class="mosaico">${t.map((x) => `<button type="button" class="tesela tesela--${cat(x.v)}" data-globo="${esc(`${x.a}: ${valor(x.v)} ${unidad}`)}" aria-label="${esc(`${x.a}: ${valor(x.v)} ${unidad}`)}"><small>${x.a}</small><b>${valor(x.v)}</b></button>`).join("")}</div>`;
-  const bloque = ({ icono, titulo, ayuda, s, cat, mala, claseMala, txtMala, valor, unidad, leyenda }) => {
-    const corte = Math.max(0, s.length - 15), antes = s.slice(0, corte), ahora = s.slice(corte);
-    const nA = deCada10(antes, mala), nH = deCada10(ahora, mala);
-    const cambio = nH > nA ? "Ahora pasa más a menudo" : nH < nA ? "Ahora pasa menos" : "Pasa igual que antes";
-    return `<article class="clima2">
-      <header class="clima2__cabeza"><h3>${ico(icono)} ${titulo} ${tip(ayuda)}</h3><span class="clima2__cambio clima2__cambio--${nH > nA ? "peor" : nH < nA ? "mejor" : "igual"}">${cambio}</span></header>
-      <div class="clima2__comparar">
-        <div><small>Antes (${antes[0]?.a ?? ""}-${antes[antes.length - 1]?.a ?? ""})</small><strong>${nA} de cada 10</strong>${iconos(nA, claseMala)}<span>${txtMala}</span></div>
-        <div class="clima2__ahora"><small>Ahora (últimos 15 años)</small><strong>${nH} de cada 10</strong>${iconos(nH, claseMala)}<span>${txtMala}</span></div>
-      </div>
-      <div class="clima2__mosaicos">
-        ${antes.length ? `<div><p class="clima2__sub">Antes</p>${mosaico(antes, cat, valor, unidad)}</div>` : ""}
-        <div class="clima2__reciente"><p class="clima2__sub">Últimos 15 años</p>${mosaico(ahora, cat, valor, unidad)}</div>
-      </div>
-      <div class="clima-leyenda">${leyenda.map(([cl, t]) => `<span><i class="tesela--${cl}"></i>${t}</span>`).join("")}</div>
-    </article>`;
-  };
+  // Desde 2000: es cuando hay a la vez lluvia y temperaturas (antes solo hay lluvia).
+  // Una primavera es buena para la legumbre si no fue seca y mayo no tuvo calor fuerte.
+  if (!c?.anios?.length) { $("#primaveras").innerHTML = `<p class="nota">Aún no tenemos el clima de tu zona.</p>`; return; }
+  const seca = c.umbral_primavera_seca_mm ?? 120;
+  const hayCalor = (c.dias_calor_mayo_30 || []).some((v) => v !== null && v !== undefined);
+  const anios = c.anios.map((a, i) => ({ a, lluvia: c.lluvia_primavera_mm?.[i], calor: c.dias_calor_mayo_30?.[i] }))
+    .filter((x) => x.a >= 2000 && x.lluvia != null && (!hayCalor || x.calor != null));
+  if (!anios.length) { $("#primaveras").innerHTML = `<p class="nota">Aún no tenemos el clima de tu zona.</p>`; return; }
+  const esSeca = (x) => x.lluvia < seca, conCalor = (x) => hayCalor && x.calor > 3;
+  const buena = (x) => !esSeca(x) && !conCalor(x);
+  const n = anios.length, buenas = anios.filter(buena).length;
+  const ult = anios.slice(-10), antes = anios.slice(0, -10);
+  const bU = ult.filter(buena).length, bA = antes.length ? Math.round((antes.filter(buena).length / antes.length) * 10) : null;
+  const de10 = Math.round((buenas / n) * 10);
+  const tono = de10 >= 6 ? "bien" : de10 >= 4 ? "medio" : "mal";
+  const veredicto = tono === "bien" ? "La mayoría de las primaveras salen bien en tu zona."
+    : tono === "medio" ? "Más o menos la mitad de las primaveras salen bien en tu zona."
+    : `Solo ${de10 || "menos de 1"} de cada 10 primaveras salen bien en tu zona.`;
+  const tend = bA === null ? null : bU < bA ? { c: "peor", f: "↘", t: "Va a peor", x: `En los últimos 10 años salieron bien ${bU}; antes, ${bA} de cada 10.` }
+    : bU > bA ? { c: "mejor", f: "↗", t: "Va a mejor", x: `En los últimos 10 años salieron bien ${bU}; antes, ${bA} de cada 10.` }
+    : { c: "igual", f: "→", t: "Sigue igual", x: `En los últimos 10 años salieron bien ${bU}, lo mismo que antes.` };
+  const lista = (f) => anios.filter(f).map((x) => x.a).join(", ") || "ninguna";
+  const nSecas = anios.filter(esSeca).length, nCalor = anios.filter(conCalor).length;
   $("#primaveras").innerHTML = `
-    ${bloque({ icono: "i-gota", titulo: "Lluvia de marzo a mayo", ayuda: "seca", s: lluvia, cat: (v) => (v < seca ? "seca" : v > humeda ? "humeda" : "normal"), mala: (v) => v < seca, claseMala: "seca", txtMala: `primaveras secas (menos de ${seca} mm)`, valor: (v) => num(v, 0), unidad: "mm", leyenda: [["seca", `Seca, menos de ${seca} mm`], ["normal", "Normal"], ["humeda", `Húmeda, más de ${humeda} mm`]] })}
-    ${calor.length ? bloque({ icono: "i-sol", titulo: "Calor en mayo, cuando florecen", ayuda: "flor", s: calor, cat: (v) => (v === 0 ? "calor0" : v <= 3 ? "calor1" : "calor2"), mala: (v) => v > 3, claseMala: "calor2", txtMala: "mayos con más de 3 días de más de 30 °C", valor: (v) => String(v), unidad: "días de más de 30 °C", leyenda: [["calor0", "Ningún día"], ["calor1", "1 a 3 días"], ["calor2", "Más de 3 días"]] }) : ""}`;
+    <div class="primas primas--${tono}">
+      <div class="primas__hero">
+        <p class="primas__cifra"><strong>${buenas}</strong><span>de ${n}</span></p>
+        <p class="primas__que">primaveras buenas para la legumbre desde ${anios[0].a}</p>
+        <p class="primas__veredicto">${esc(veredicto)}</p>
+      </div>
+      <div class="primas__lado">
+        <div class="primas__mala primas__mala--seca" data-globo="${esc(`Secas: ${lista(esSeca)}`)}" tabindex="0">${ico("i-gota")}<strong>${nSecas}</strong><span>secas<small>menos de ${seca} mm de marzo a mayo</small></span></div>
+        ${hayCalor ? `<div class="primas__mala primas__mala--calor" data-globo="${esc(`Con calor: ${lista(conCalor)}`)}" tabindex="0">${ico("i-sol")}<strong>${nCalor}</strong><span>con calor en la flor<small>más de 3 días de más de 30 °C en mayo</small></span></div>` : ""}
+        ${tend ? `<div class="primas__tend primas__tend--${tend.c}"><span class="primas__flecha" aria-hidden="true">${tend.f}</span><span><b>${tend.t}</b><small>${esc(tend.x)}</small></span></div>` : ""}
+      </div>
+    </div>`;
 }
 
 function pintarSelectorPlan(d) {
@@ -873,7 +924,7 @@ function tramos(cultivo, cal) {
   return out.map((t) => {
     if (t.e === "rastrojo") return { tipo: "rastrojo", ...t, txt: t.n >= 2 ? "rastrojo" : "", ic: "" };
     if (t.e === "flor") return { tipo: "flor", ...t, txt: "flor", ic: "i-flor" };
-    if (t.e === "cosecha") return { tipo: color, ...t, txt: "cosecha", ic: "i-hoz" };
+    if (t.e === "cosecha") return { tipo: `${color} tramo--cosecha`, ...t, txt: "cosecha", ic: "i-hoz" };
     return { tipo: color, ...t, txt: nombre(cultivo), ic: "i-brote" };
   });
 }
@@ -914,7 +965,6 @@ function riesgosCultivo(cultivo, cal, prob) {
 
 function pintarPlan(d) {
   const cal = d.calendario || {};
-  const prob = probabilidades(d.clima);
   let cultivos, leg = null;
   if (estado.plan === "__actual" || !estado.plan) cultivos = d.rotacion_actual.cultivos;
   else { leg = d.ranking.find((l) => l.cultivo === estado.plan); cultivos = leg.rotacion; }
@@ -930,25 +980,11 @@ function pintarPlan(d) {
     const m = hoy.getMonth() + 1, a = hoy.getFullYear();
     if ((a === anio && m >= 10) || (a === anio + 1 && m <= 9)) marca = `<span class="hoy" style="left:${((MESES.indexOf(m) + (hoy.getDate() - 1) / 30) / 12) * 100}%"></span>`;
     const franja = tramos(c, cal).map((t) => `<div class="tramo tramo--${t.tipo}" style="grid-column:${t.desde + 1} / span ${t.n}">${t.ic ? ico(t.ic) : ""}${t.n >= 2 || t.tipo !== "rastrojo" ? `<span>${esc(t.txt)}</span>` : ""}</div>`).join("");
-    const r = riesgosCultivo(c, cal, prob);
-    const carril = MESES.map((mm) => {
-      const lista = (r[mm] || []).slice(0, 2);
-      if (!lista.length) return `<div class="riesgo-celda"></div>`;
-      return `<div class="riesgo-celda">${lista.map((x) => {
-        const nivel = x.sev >= 0.5 ? "alto" : x.sev >= 0.3 ? "medio" : "bajo";
-        const texto = `${MES[mm]} · ${x.txt}: ${x.n} de ${x.de} años recientes`;
-        return `<span class="riesgo riesgo--${nivel}" tabindex="0" data-globo="${esc(texto)}" aria-label="${esc(texto)}">${ico(x.ico)}</span>`;
-      }).join("")}</div>`;
-    }).join("");
-    return `${enlace}<div class="campania"><div class="campania__nombre"><strong>${esc(nombre(c))}</strong><span>${anio}-${String(anio + 1).slice(2)}</span></div><div class="franja-marco"><div class="franja">${franja}</div>${marca}</div></div>
-      <div class="campania campania--riesgo"><div class="campania__riesgo">Riesgo</div><div class="carril">${carril}</div></div>`;
+    return `${enlace}<div class="campania"><div class="campania__nombre"><strong>${esc(nombre(c))}</strong><span>${anio}-${String(anio + 1).slice(2)}</span></div><div class="franja-marco"><div class="franja">${franja}</div>${marca}</div></div>`;
   }).join("");
   const leyenda = `<div class="plan-leyenda" aria-label="Leyenda">
       <div class="plan-leyenda__grupo"><span class="plan-leyenda__titulo">En el campo</span>
-        <span><i class="sw sw--leg"></i>Legumbre</span><span><i class="sw sw--cer"></i>Cereal</span><span><i class="sw sw--flor"></i>Floración</span><span><i class="sw sw--ras"></i>Rastrojo</span></div>
-      <div class="plan-leyenda__grupo"><span class="plan-leyenda__titulo">Peligros</span>
-        <span>${ico("i-gota")}Sequía</span><span>${ico("i-sol")}Calor</span><span>${ico("i-hielo")}Helada</span>
-        <span class="plan-leyenda__escala"><i class="riesgo--alto"></i><i class="riesgo--medio"></i><i class="riesgo--bajo"></i>de frecuente a raro</span></div>
+        <span><i class="sw sw--leg"></i>Legumbre</span><span><i class="sw sw--cer"></i>Cereal</span><span><i class="sw sw--flor"></i>Floración</span><span><i class="sw sw--cos"></i>Cosecha</span><span><i class="sw sw--ras"></i>Rastrojo</span></div>
     </div>`;
   $("#plan").innerHTML = `${leyenda}<div class="plan-marco">${meses}${filas}</div>`;
   $("#plan-nota").textContent = "";
@@ -956,9 +992,11 @@ function pintarPlan(d) {
 
 // Rangos de pH de cada legumbre: Univ. de León, Vida Rural 2009
 const PH_LEG = { lenteja: [5.5, 9], guisante: [5.5, 8], garbanzo: [6, 9], habas: [6, 9], altramuz: [0, 6.8] };
-function pintarTierra(s) {
+function pintarTierra(s, pendientes = []) {
   if (!s) {
-    $("#tierra").innerHTML = `<p class="nota">No hemos podido obtener los datos de suelo de esta parcela (SoilGrids no respondió o no tiene valores en este punto). El resto del análisis no depende de ellos.</p>`;
+    $("#tierra").innerHTML = (pendientes || []).includes("soilgrids")
+      ? `<div class="tierra-cargando"><div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Descargando el suelo de tu parcela (SoilGrids va lento hoy). Esta parte se completará sola en unos segundos.</p></div>`
+      : `<p class="nota">No hemos podido obtener los datos de suelo de esta parcela (SoilGrids no respondió o no tiene valores en este punto). Volveremos a intentarlo la próxima vez que analices la parcela.</p>`;
     return;
   }
   const ar = s.arena_pct ?? 0, li = s.limo_pct ?? 0, cl = s.arcilla_pct ?? 0, tot = ar + li + cl || 1;
@@ -1025,8 +1063,7 @@ async function pintarZonas() {
       </div>
       <div class="cultivos-marco"><div id="mapa-cultivos" class="mapa mapa--cultivos"></div>
         <div class="cultivos-pista" id="cultivos-pista">Acerca el mapa a una zona para ver qué hay sembrado en cada parcela</div>
-        <div class="cultivos-leyenda" id="cultivos-leyenda"></div></div>
-      <p class="cultivos-fuente">Por provincias: superficie de secano del Anuario de Estadística del MAPA. De cerca: lo que cada agricultor declaró en la PAC en cada parcela (capa «Cultivo declarado» del SIGPAC, FEGA).</p>`;
+        <div class="cultivos-leyenda" id="cultivos-leyenda"></div></div>`;
     cm.mapa = L.map("mapa-cultivos", { zoomControl: true, scrollWheelZoom: false, minZoom: 6, maxZoom: 17 }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "base-gris", attribution: "© OpenStreetMap" }).addTo(cm.mapa);
     cm.mapa.on("focus click", () => cm.mapa.scrollWheelZoom.enable());
@@ -1209,53 +1246,6 @@ function cambiarPestana(id, mover = true) {
   if (mover) window.scrollTo({ top: 0, behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
 }
 
-// ---------- enfermedades ----------
-// Fuentes: ITACyL, fichas de plagas y enfermedades de leguminosas (rabia LE-E-02, 2024) y alerta
-// fitosanitaria de la Junta de CyL (rabia y mildiu); Vida Rural (2008) sobre bacteriosis del guisante.
-const ENFERMEDADES = {
-  rabia: { nombre: "Rabia (ascoquitosis)", que: "Hongo que mancha hojas, tallos y vainas; puede secar la planta.",
-    tiempo: "Humedad alta (más del 85 %) con temperaturas suaves, de 15 a 25 °C: primaveras lluviosas.", serie: "humeda",
-    cultivos: ["garbanzo", "guisante", "lenteja", "veza_avena", "yeros"] },
-  mildiu: { nombre: "Mildiu", que: "Hongo que amarillea las hojas y deja una pelusilla gris por debajo.",
-    tiempo: "Fresco (12-20 °C) y humedad persistente: primaveras lluviosas.", serie: "humeda",
-    cultivos: ["guisante", "lenteja", "veza_avena", "yeros"] },
-  bacteriosis: { nombre: "Bacteriosis del guisante", que: "Bacterias que entran por las heridas de la planta y la ennegrecen.",
-    tiempo: "Heladas, granizo o viento fuerte que dañan la planta.", serie: "heladas",
-    cultivos: ["guisante"] }
-};
-const PREVENIR = ["No volver a sembrar legumbre en la misma parcela hasta pasados al menos 3 años", "Semilla certificada, nunca de una parcela que tuvo la enfermedad", "Vigilar las parcelas en primavera y avisar al técnico al ver manchas"];
-
-function pintarSanidad(d) {
-  const c = d.clima || {};
-  const ult = (v) => (v || []).filter((x) => x !== null && x !== undefined).slice(-15);
-  const humeda = c.umbral_primavera_humeda_mm ?? 180;
-  const lluvia = ult(c.lluvia_primavera_mm), hel = ult(c.heladas_tardias);
-  const conteo = {
-    humeda: { n: lluvia.filter((v) => v > humeda).length, de: lluvia.length, txt: `primaveras con más de ${humeda} mm` },
-    heladas: { n: hel.filter((v) => v > 16).length, de: hel.length, txt: "años con más de 16 heladas en marzo y abril" }
-  };
-  const legs = ordenar(d).map((l) => l.cultivo);
-  const rot = leerRotacion().rotacion;
-  const repetida = rot.map((cultivo, i) => ({ cultivo, i })).filter((x) => LEGUMINOSAS.includes(x.cultivo));
-  const aviso = repetida.length
-    ? `<div class="san-aviso">${ico("i-mal")}<p><b>Ojo: sembraste ${esc(nombre(repetida[repetida.length - 1].cultivo).toLowerCase())} en ${CFG.CAMPANA_INICIAL - 3 + repetida[repetida.length - 1].i}-${String(CFG.CAMPANA_INICIAL - 2 + repetida[repetida.length - 1].i).slice(2)}.</b> Las enfermedades de las legumbres aguantan años en el suelo y en los restos: en esta parcela, espera hasta ${CFG.CAMPANA_INICIAL - 3 + repetida[repetida.length - 1].i + 4}-${String(CFG.CAMPANA_INICIAL - 2 + repetida[repetida.length - 1].i + 4).slice(2)} para volver a meter una legumbre.</p></div>`
-    : `<div class="san-aviso san-aviso--ok">${ico("i-ok")}<p><b>Tu parcela lleva al menos 3 campañas sin legumbre.</b> Es el momento bueno para meter una: las enfermedades de las legumbres no tienen dónde quedarse.</p></div>`;
-  $("#sanidad").innerHTML = `${aviso}
-    <div class="san-lista">${Object.values(ENFERMEDADES).filter((e) => e.cultivos.some((x) => legs.includes(x))).map((e) => {
-      const k = conteo[e.serie], frac = k.de ? k.n / k.de : 0;
-      const nivel = frac >= 0.4 ? "alto" : frac >= 0.2 ? "medio" : "bajo";
-      return `<article class="san-tarjeta san-tarjeta--${nivel}">
-        <header><h3>${esc(e.nombre)}</h3><span class="san-riesgo">${nivel === "alto" ? "Riesgo alto" : nivel === "medio" ? "Riesgo medio" : "Riesgo bajo"}</span></header>
-        <p>${esc(e.que)}</p>
-        <div class="san-dato"><strong>${k.n} de ${k.de}</strong><span>${esc(k.txt)} en tu zona en los últimos 15 años</span></div>
-        <p class="san-tiempo"><b>La favorece:</b> ${esc(e.tiempo)}</p>
-        <div class="san-afecta">${e.cultivos.filter((x) => legs.includes(x)).map((x) => `<span><i style="background:${COLOR_LEG[x]}"></i>${esc(nombre(x))}</span>`).join("")}</div>
-      </article>`;
-    }).join("")}</div>
-    <div class="san-prevenir"><h3>Cómo prevenirlas</h3><ul>${PREVENIR.map((p) => `<li>${ico("i-ok")}${esc(p)}</li>`).join("")}</ul></div>
-    <p class="san-fuente">Fuentes: <a href="https://plagas.itacyl.es/leguminosas-de-grano" target="_blank" rel="noopener">ITACyL, fichas de enfermedades de leguminosas</a> · Junta de Castilla y León, avisos fitosanitarios.</p>`;
-}
-
 // ---------- lo que gana el cereal de después ----------
 // Vida Rural (MAPA, 2007): en Castilla y León y Navarra, meter guisante en la rotación subió
 // entre un 15 y un 25 % el cereal siguiente y cerca de un 10 % el de dos campañas después.
@@ -1276,16 +1266,79 @@ function pintarCerealDespues(d) {
       <div>${ico("i-brote")}<p><b>Frena plagas y malas hierbas del cereal,</b> como el zabro, que viven de un cereal detrás de otro.</p></div>
       <div>${ico("i-gota")}<p><b>Mejora la tierra.</b> Los restos de la legumbre alimentan la vida del suelo y la materia orgánica hasta dos campañas después.</p></div>
     </div>
-    <p class="cereal-nota">Nuestro cálculo de euros solo cuenta el nitrógeno que deja la legumbre, no esta subida de cosecha. Así que <b>la recomendación se queda corta</b>: la ganancia real del cereal suele ser mayor.</p>
-    <p class="san-fuente">Fuentes: Vida Rural (Ministerio de Agricultura), ensayos de rotación con guisante en Castilla y León y Navarra; ITACyL.</p>`;
+`;
 }
 
 
+// ---------- vigor de la parcela (NASA MODIS, NDVI frente a otros años en la misma época) ----------
+const VIGOR = {
+  normal: { ico: "i-ok", palabra: "Sana", t: "Igual de verde que otros años", x: "Tu parcela está igual de verde que otros años por estas fechas. No se ve nada raro." },
+  vigilar: { ico: "i-medio", palabra: "Vigílala", t: "Algo menos verde de lo normal", x: "Está algo menos verde de lo normal. Date una vuelta por ella en los próximos días." },
+  alerta: { ico: "i-mal", palabra: "Revísala", t: "Mucho menos verde de lo normal", x: "Está mucho menos verde de lo normal. Mírala cuanto antes o avisa a tu técnico." },
+  sin_cultivo: { ico: "i-suelo", palabra: "En descanso", t: "Sin cultivo verde", x: "Ahora no hay cultivo verde que vigilar: es rastrojo o está recién sembrada." },
+  sin_referencia: { ico: "i-medio", palabra: "Sin comparar", t: "Sin años para comparar", x: "Aún no hay imágenes de suficientes años para comparar." }
+};
+const fechaLarga = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+// Color de la tierra según su verdor (NDVI): de rastrojo a verde intenso
+function colorVerdor(v) {
+  const paradas = [[0.1, [200, 180, 138]], [0.3, [222, 218, 160]], [0.5, [160, 196, 110]], [0.85, [56, 120, 50]]];
+  if (v <= paradas[0][0]) return `rgb(${paradas[0][1]})`;
+  for (let k = 1; k < paradas.length; k++) {
+    const [x1, c1] = paradas[k], [x0, c0] = paradas[k - 1];
+    if (v <= x1) { const t = (v - x0) / (x1 - x0); return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * t)).join(",")})`; }
+  }
+  return `rgb(${paradas[paradas.length - 1][1]})`;
+}
+
+function pintarVigor(d) {
+  const caja = $("#vigor"), v = d.vigilancia;
+  if (!v?.ultima) {
+    caja.innerHTML = `<div class="sim-vacio">${(d.pendientes || []).includes("modis")
+      ? "Descargando las imágenes de satélite de tu parcela. Tarda unos minutos; esta parte se completará sola."
+      : d.origen === "ejemplo" ? "La parcela de ejemplo no tiene imágenes de satélite. Entra con una parcela real para ver si está sana."
+      : "No hemos podido descargar las imágenes de satélite de esta parcela. Vuelve a intentarlo en un rato."}</div>`;
+    return;
+  }
+  const s = v.ultima, e = VIGOR[s.estado] || VIGOR.normal;
+  const pct = (x) => `${x.cambio_pct > 0 ? "+" : x.cambio_pct < 0 ? "−" : ""}${Math.abs(x.cambio_pct)} %`;
+  const campana = (x, titulo) => {
+    if (!x) return `<div class="salud__camp salud__camp--vacia"><p class="salud__camp-t">${titulo}</p><p>No hay imagen sin nubes de esas fechas.</p></div>`;
+    const ee = VIGOR[x.estado] || VIGOR.normal, hay = x.normal != null;
+    return `<div class="salud__camp salud__camp--${x.estado}">
+      <p class="salud__camp-t">${titulo}<small>${fechaLarga(x.fecha)}</small></p>
+      <div class="salud__barras">
+        <div class="salud__fila salud__fila--tu"><span>Tu parcela</span><i><b style="width:${Math.min(100, x.ndvi * 100)}%"></b></i><em>${num(x.ndvi * 10, 1)}</em></div>
+        ${hay ? `<div class="salud__fila salud__fila--normal"><span>Lo normal</span><i><b style="width:${Math.min(100, x.normal * 100)}%"></b></i><em>${num(x.normal * 10, 1)}</em></div>` : ""}
+      </div>
+      <p class="salud__camp-pie"><span class="salud__chip">${ico(ee.ico)}${esc(ee.t)}</span>${hay ? `<b class="${x.cambio_pct < 0 ? "negativo" : "positivo"}">${pct(x)}</b>` : ""}</p>
+    </div>`;
+  };
+  caja.innerHTML = `
+    <div class="salud salud--${s.estado}">
+      <div class="salud__hero">
+        <span class="salud__icono">${ico(e.ico)}</span>
+        <div><strong>${esc(e.palabra)}</strong><p>${esc(e.x)}</p></div>
+      </div>
+      <div class="salud__dos">
+        ${campana(s, "Esta campaña")}
+        ${campana(v.hace_un_anio, "La campaña pasada, por estas fechas")}
+      </div>
+    </div>`;
+}
+
 // ---------- riesgo de enfermedades ahora (NASA POWER, últimas 2 semanas) ----------
-const rg = { mapa: null, capa: null, circulo: null, radio: 50, filtro: "todas", datos: null };
+const rg = { mapa: null, capa: null, circulo: null, radio: 50, filtro: "todas", datos: null }; // filtro: siempre todas
 const NIVEL_COLOR = { alto: "#b83a2c", medio: "#d99a1e", bajo: "#4f8a3e" };
 const NIVEL_TXT = { alto: "Riesgo alto", medio: "Riesgo medio", bajo: "Riesgo bajo" };
 const ORDEN_NIVEL = { alto: 2, medio: 1, bajo: 0 };
+// En lenguaje de agricultor: si el tiempo de estas dos semanas le viene bien al hongo y si es más o menos que otros años
+const FRASE_NIVEL = { alto: "Ha hecho el tiempo que le gusta", medio: "El tiempo empieza a favorecerla", bajo: "El tiempo de ahora no la favorece" };
+function explicaRiesgo(v) {
+  const base = FRASE_NIVEL[v.nivel] || "";
+  if (v.normal == null || v.dias == null) return base;
+  const comp = v.dias > v.normal * 1.5 + 0.5 ? "más que otros años por estas fechas" : v.dias < v.normal * 0.67 - 0.5 ? "menos que otros años por estas fechas" : "como otros años por estas fechas";
+  return `${base}, ${comp}`;
+}
 const distKm = (a, b) => { const R = 6371, dLa = (b.lat - a.lat) * Math.PI / 180, dLo = (b.lon - a.lon) * Math.PI / 180; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 
 async function pintarRiesgo(d) {
@@ -1306,9 +1359,6 @@ async function pintarRiesgo(d) {
   const E = rg.datos.enfermedades;
   caja.innerHTML = `
     <div class="riesgo-barra">
-      <div class="cultivos-filtros" role="radiogroup" aria-label="Qué enfermedades ver">
-        ${[["todas", "Todas"], ["legumbre", "De las legumbres"], ["cereal", "De los cereales"], ...Object.entries(E).map(([k, v]) => [k, v.nombre])].map(([k, t]) => `<button type="button" role="radio" data-f="${k}" aria-checked="${k === rg.filtro}">${esc(t)}</button>`).join("")}
-      </div>
       <div class="riesgo-radio" role="radiogroup" aria-label="Distancia a tu finca">A ${[25, 50, 100].map((k) => `<button type="button" role="radio" data-r="${k}" aria-checked="${k === rg.radio}">${k} km</button>`).join("")} de tu finca</div>
     </div>
     <div class="riesgo-marco">
@@ -1316,8 +1366,7 @@ async function pintarRiesgo(d) {
         <div class="riesgo-leyenda">${["alto", "medio", "bajo"].map((n) => `<span><i style="background:${NIVEL_COLOR[n]}"></i>${NIVEL_TXT[n]}</span>`).join("")}</div></div>
       <aside class="riesgo-lado" id="riesgo-lado"></aside>
     </div>
-    <p class="cultivos-fuente">Tiempo de NASA POWER hasta el ${new Date(rg.datos.puntos[0]?.hasta || Date.now()).toLocaleDateString("es-ES", { day: "numeric", month: "long" })} (los satélites van unos días por detrás). Los satélites no ven las plagas: miden el tiempo que las hace aparecer. Para los avisos oficiales de plagas detectadas en el campo, consulta el <a href="https://plagas.itacyl.es" target="_blank" rel="noopener">Observatorio de Plagas del ITACyL</a>.</p>`;
-  caja.querySelectorAll(".cultivos-filtros button").forEach((b) => (b.onclick = () => { rg.filtro = b.dataset.f; caja.querySelectorAll(".cultivos-filtros button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
+    <details class="riesgo-detalle"><summary>Ver las enfermedades una a una</summary><ul class="riesgo-lista" id="riesgo-lista"></ul></details>`;
   caja.querySelectorAll(".riesgo-radio button").forEach((b) => (b.onclick = () => { rg.radio = Number(b.dataset.r); caja.querySelectorAll(".riesgo-radio button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
   if (rg.mapa) { rg.mapa.remove(); rg.mapa = null; }
   rg.mapa = L.map("mapa-riesgo", { scrollWheelZoom: false }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
@@ -1343,9 +1392,9 @@ function dibujarRiesgo(d) {
   rg.capa = L.layerGroup(rg.datos.puntos.map((p) => {
     const n = nivelPunto(p);
     const dentro = distKm(c, p) <= rg.radio;
-    const lista = Object.entries(p.enfermedades).filter(([k]) => claveVisible(k)).map(([k, v]) => `<span class="tip-fila"><i style="background:${NIVEL_COLOR[v.nivel]}"></i>${esc(E[k].nombre)}<b>${v.dias ?? "—"} días</b></span>`).join("");
+    const lista = Object.entries(p.enfermedades).filter(([k]) => claveVisible(k)).map(([k, v]) => `<span class="tip-fila"><i style="background:${NIVEL_COLOR[v.nivel]}"></i>${esc(E[k].nombre)}<b>${NIVEL_TXT[v.nivel]}</b></span>`).join("");
     return L.circleMarker([p.lat, p.lon], { radius: dentro ? 11 : 8, color: "#fff", weight: 2, fillColor: NIVEL_COLOR[n], fillOpacity: dentro ? 0.95 : 0.55 })
-      .bindTooltip(`<b>${esc(p.nombre)}</b> · ${Math.round(distKm(c, p))} km<br>Días con tiempo favorable en 2 semanas:<br>${lista}`, { className: "tip-cultivos" });
+      .bindTooltip(`<b>${esc(p.nombre)}</b> · a ${Math.round(distKm(c, p))} km de tu finca<br>${lista}`, { className: "tip-cultivos" });
   })).addTo(rg.mapa);
   rg.mapa.fitBounds(rg.circulo.getBounds(), { padding: [20, 20], maxZoom: 9 });
 
@@ -1373,12 +1422,12 @@ function dibujarRiesgo(d) {
       <div style="--c:var(--trigo)"><small>Cereal</small><strong>${esc(nombreGrupo(mejorCer.c))}</strong><span>${cereales[0].nivel === cereales[1].nivel ? (cereales[0].nivel === "bajo" ? "Ni trigo ni cebada tienen riesgo ahora: elige según tu rotación" : `Trigo y cebada tienen riesgo ${cereales[0].nivel} ahora: elige según tu rotación y vigila`) : `${porque(mejorCer).charAt(0).toUpperCase()}${porque(mejorCer).slice(1)}`}</span></div>
     </div>
     <p class="riesgo-lado__sub">Cómo está cada cultivo</p>
-    <ul class="riesgo-cultivos">${legs.map((x) => fila(x, nombre(x.c))).join("")}${cereales.map((x) => fila(x, nombreGrupo(x.c))).join("")}</ul>
-    <details class="riesgo-detalle"><summary>Ver las enfermedades una a una</summary>
-    <ul class="riesgo-lista">${resumen.map((x) => `<li class="riesgo-item riesgo-item--${x.nivel}">
+    <ul class="riesgo-cultivos">${legs.map((x) => fila(x, nombre(x.c))).join("")}${cereales.map((x) => fila(x, nombreGrupo(x.c))).join("")}</ul>`;
+  $("#riesgo-lista").innerHTML = resumen.map((x) => `<li class="riesgo-item riesgo-item--${x.nivel}">
       <span class="riesgo-item__punto"></span>
       <span><b>${esc(E[x.k].nombre)}</b><small>Afecta a: ${E[x.k].cultivos.map((cc) => esc(nombreGrupo(cc))).join(", ")}</small></span>
-      <span class="riesgo-item__dato"><b>${x.dias ?? "—"} días</b><small>${x.normal !== null && x.normal !== undefined ? `normal: ${num(x.normal, 0)}` : ""}</small></span></li>`).join("")}</ul></details>`;
+      <span class="riesgo-item__dato"><b>${NIVEL_TXT[x.nivel]}</b></span>
+      <small class="riesgo-item__por">${esc(explicaRiesgo(x))}</small></li>`).join("");
 }
 
 // ---------- ¿y si lo hubiera hecho antes? (rediseño) ----------
@@ -1423,12 +1472,12 @@ function pintarSimulador(d) {
     <div class="sim-elige" role="radiogroup" aria-label="Elige la legumbre">${conHist.map((x) => `<button type="button" role="radio" data-c="${esc(x.cultivo)}" aria-checked="${x.cultivo === l.cultivo}"><i style="background:${COLOR_LEG[x.cultivo] || "#888"}"></i>${esc(nombre(x.cultivo))}</button>`).join("")}</div>
     <div class="sim2-titular ${dif >= 0 ? "positivo" : "negativo"}">
       <p>Si en ${h.anios[0]} hubieras empezado a meter ${esc(nom)} cada tres años, hoy tendrías</p>
-      <strong>${dif >= 0 ? "" : "−"}${eur(Math.abs(dif))} ${dif >= 0 ? "más" : "menos"}</strong>
+      <strong>${eur(Math.abs(dif))} ${dif >= 0 ? "más" : "menos"}</strong>
       <p>por hectárea que sembrando lo de siempre.</p>
     </div>
     <div class="sim2-cuerpo">
       <figure class="sim2-grafica">
-        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea<small>Los puntos grandes son los años de ${esc(nom)}; los «!», años en que algo salió mal. Pasa el ratón por un punto para ver ese año.</small></figcaption>
+        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea</figcaption>
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventaja acumulada con ${esc(nom)} frente a lo de siempre">
           <defs><clipPath id="sim-arriba"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="sim-abajo"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
           ${ticks}
@@ -1452,7 +1501,7 @@ function pintarSimulador(d) {
         <div><strong>${legAnios.length * 1}</strong><span>veces que habrías cobrado la ayuda de la PAC por rotar</span></div>
       </div>
     </div>
-    <p class="sim-explica">Tu plan: ${esc(plan.map(nombre).join(" → "))}, y vuelta a empezar. Lo de siempre: ${esc(actual.map(nombre).join(" → "))}. Cada año usamos el clima real que hubo en tu zona (NASA). Los euros de los cereales que van detrás de la legumbre incluyen el abono que te ahorras.</p>`;
+`;
   caja.querySelectorAll(".sim-elige button").forEach((b) => (b.onclick = () => { estado.simLeg = b.dataset.c; pintarSimulador(d); }));
 }
 

@@ -282,6 +282,83 @@ def vegetacion_desde_modis(modis: dict) -> dict:
     }
 
 
+# ---------------------------------------------------------------------------
+# Vigilancia del vigor: ¿está la parcela menos verde de lo normal en estas fechas?
+# ---------------------------------------------------------------------------
+# Una planta sana refleja mucho infrarrojo cercano y poco rojo; enferma, con plaga o
+# con sed, pierde clorofila y el NDVI baja. El satélite no sabe CUÁL es la causa:
+# solo avisa de que la parcela va peor que en los años anteriores por estas fechas.
+
+_VENTANA_DIAS = 12          # compuestos de otros años a menos de 12 días de la misma fecha
+_MIN_ANIOS_REF = 3          # sin al menos 3 años de referencia no se compara
+_DESV_MIN = 0.03            # para que una diferencia mínima no salte como alerta
+_NDVI_SIN_CULTIVO = 0.25    # por debajo, en lo normal, el campo está en rastrojo o recién sembrado
+
+
+def _estado_vigor(v: float, media: float, z: float, cambio_pct: float) -> str:
+    if media < _NDVI_SIN_CULTIVO and v < _NDVI_SIN_CULTIVO + 0.05:
+        return "sin_cultivo"
+    # Los años de referencia mezclan cereal, legumbre y barbecho, así que la dispersión es
+    # grande: se pide a la vez una caída clara (%) y que se salga de lo habitual (z).
+    # Con la parcela de la demo marca la primavera seca de 2023 y el arranque flojo de 2018.
+    if cambio_pct <= -30 and z <= -1:
+        return "alerta"
+    if cambio_pct <= -15 and z <= -0.5:
+        return "vigilar"
+    return "normal"
+
+
+def vigilancia_ndvi(puntos: list[tuple[date, float, bool]], hoy: date | None = None) -> dict | None:
+    """
+    Compara cada imagen de los últimos 12 meses con las de los años anteriores en la
+    misma época (± _VENTANA_DIAS). Devuelve la última y la serie, cada una con su
+    estado: normal, vigilar, alerta o sin_cultivo (sin cultivo verde que vigilar).
+    None si no hay imágenes válidas.
+    """
+    hoy = hoy or date.today()
+    validos = [(f, v) for f, v, nublado in puntos if not nublado]
+    if not validos:
+        return None
+    ultima_f = max(f for f, _ in validos)
+
+    def comparar(f: date, v: float) -> dict:
+        ref = []
+        for g, w in validos:
+            delta = (g - f).days
+            k = round(delta / 365.25)
+            if k != 0 and abs(delta - k * 365.25) <= _VENTANA_DIAS:
+                ref.append((g.year, w))
+        item = {"fecha": f.isoformat(), "ndvi": round(v, 3), "anios_referencia": len({a for a, _ in ref})}
+        if item["anios_referencia"] < _MIN_ANIOS_REF:
+            item["estado"] = "sin_referencia"
+            return item
+        vs = [w for _, w in ref]
+        media = sum(vs) / len(vs)
+        desv = (sum((w - media) ** 2 for w in vs) / len(vs)) ** 0.5
+        z = (v - media) / max(desv, _DESV_MIN)
+        cambio = (v / media - 1) * 100 if media > 0 else 0.0
+        item.update(normal=round(media, 3), minimo=round(min(vs), 3), maximo=round(max(vs), 3),
+                    z=round(z, 2), cambio_pct=round(cambio), estado=_estado_vigor(v, media, z, cambio))
+        return item
+
+    desde = ultima_f - timedelta(days=365)
+    serie = [comparar(f, v) for f, v in sorted(validos) if f > desde]
+    # La misma fecha de la campaña pasada (la imagen más cercana a un año antes, ± 35 días: en invierno hay muchas nubladas)
+    hace_un_anio = None
+    objetivo = ultima_f - timedelta(days=365)
+    cerca = [(abs((f - objetivo).days), f, v) for f, v in validos if abs((f - objetivo).days) <= 35]
+    if cerca:
+        _, f, v = min(cerca)
+        hace_un_anio = comparar(f, v)
+    return {
+        "fuente": "NASA MODIS MOD13Q1 (NDVI, 250 m, cada 16 días)",
+        "ultima": serie[-1],
+        "hace_un_anio": hace_un_anio,
+        "dias_desde_ultima": (hoy - ultima_f).days,
+        "serie": serie,
+    }
+
+
 def ndvi_desde_appeears(csv_texto: str) -> list[list]:
     """
     Serie de NDVI desde el CSV de resultados de una petición de puntos de AppEEARS
@@ -332,7 +409,7 @@ def desde_recogida(fuentes: dict) -> dict:
     avisos: list[str] = []
     pendientes = [n for n, f in fuentes.items() if _pendiente(f)]
     salida = {"suelo": None, "clima": None, "sigpac": None, "vegetacion": None,
-              "lluvia_imerg_mensual_mm": None}
+              "vigilancia": None, "lluvia_imerg_mensual_mm": None}
 
     if _ok(fuentes.get("power")):
         salida["clima"], a = clima_desde_power(fuentes["power"])
@@ -353,6 +430,8 @@ def desde_recogida(fuentes: dict) -> dict:
     # Opcionales: si fallan solo se avisa
     if _ok(fuentes.get("modis")):
         salida["vegetacion"] = vegetacion_desde_modis(fuentes["modis"])
+        salida["vigilancia"] = vigilancia_ndvi(
+            _puntos_ndvi(fuentes["modis"].get("series", {}).get("ndvi", {}).get("datos", [])))
     elif "modis" in fuentes:
         avisos.append(_error("NASA MODIS", fuentes.get("modis")))
 
