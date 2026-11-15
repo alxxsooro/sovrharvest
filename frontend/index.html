@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261115b">
 </head>
 <body>
   <!-- Iconos -->
@@ -35,9 +35,20 @@
       <svg class="marca__logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 34V16m0 0c0-5 3.5-8 9-8 0 5-3.5 8-9 8zm0 6c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor"/></svg>
       <span id="nombre-app">SovrHarvest</span>
     </a>
+    <nav class="nav-pag" id="nav-pag" aria-label="Páginas" hidden>
+      <a href="#/mi-parcela" data-pag="parcela"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Mi parcela</a>
+      <a href="#/recomendacion" data-pag="reco"><svg class="ico" aria-hidden="true"><use href="#i-brote"/></svg>Qué me conviene sembrar</a>
+    </nav>
     <div class="sesion" id="sesion" hidden>
-      <span class="sesion__parcela" id="sesion-ref"></span>
-      <button type="button" class="btn-texto btn-texto--claro" id="btn-salir">Cambiar de parcela</button>
+      <button type="button" class="sesion__chip" id="sesion-chip" aria-haspopup="true" aria-expanded="false">
+        <span class="sesion__icono" aria-hidden="true"></span>
+        <span class="sesion__txt"><b id="sesion-lugar"></b><small id="sesion-ha"></small></span>
+        <span class="sesion__flecha" aria-hidden="true">▾</span>
+      </button>
+      <div class="sesion__menu" id="sesion-menu" hidden>
+        <p class="sesion__ref" id="sesion-ref"></p>
+        <button type="button" id="btn-salir">Cambiar de parcela</button>
+      </div>
     </div>
   </header>
 
@@ -61,14 +72,12 @@
         </div>
         <div class="acceso" id="acceso">
           <h2 id="t-entrar">Entra con tu parcela</h2>
-          <div class="pestanas" role="tablist" aria-label="Cómo buscar tu parcela">
-            <button type="button" role="tab" id="tab-sigpac" aria-selected="true" aria-controls="modo-sigpac">SIGPAC</button>
-            <button type="button" role="tab" id="tab-calle" aria-selected="false" aria-controls="modo-calle">Dirección</button>
+          <div class="pestanas pestanas--3" role="tablist" aria-label="Cómo buscar tu parcela">
+            <button type="button" role="tab" id="tab-calle" aria-selected="true" aria-controls="modo-calle">Dirección</button>
+            <button type="button" role="tab" id="tab-mapa" aria-selected="false" aria-controls="modo-mapa">Mapa</button>
+            <button type="button" role="tab" id="tab-sigpac" aria-selected="false" aria-controls="modo-sigpac">SIGPAC</button>
           </div>
-          <div id="modo-sigpac" role="tabpanel" aria-labelledby="tab-sigpac">
-            <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
-          </div>
-          <div id="modo-calle" role="tabpanel" aria-labelledby="tab-calle" hidden>
+          <div id="modo-calle" role="tabpanel" aria-labelledby="tab-calle">
             <form id="form-calle" class="buscar-calle" novalidate>
               <label for="calle">Calle, camino o paraje, y pueblo</label>
               <div class="buscar-calle__fila">
@@ -77,6 +86,17 @@
               </div>
             </form>
             <ul class="lista-calles" id="lista-calles"></ul>
+          </div>
+          <div id="modo-mapa" role="tabpanel" aria-labelledby="tab-mapa" hidden>
+            <label class="ref-caja__titulo" for="mapa-provincia">¿En qué provincia está?</label>
+            <div class="mapa-elige">
+              <select id="mapa-provincia"><option value="">Elige la provincia</option></select>
+              <button type="button" class="btn btn--principal" id="btn-abrir-mapa">Abrir el mapa</button>
+            </div>
+            <p class="ayuda-ref">Se abre la foto aérea de tu provincia. Acércate hasta ver tu finca y pincha en ella.</p>
+          </div>
+          <div id="modo-sigpac" role="tabpanel" aria-labelledby="tab-sigpac" hidden>
+            <form id="form-entrar" class="sigpac" data-prefijo="e" novalidate></form>
           </div>
           <p class="error" id="error-entrar" role="alert" hidden></p>
           <div class="acceso__pie">
@@ -117,6 +137,14 @@
         </form>
       </section>
 
+    </section>
+    <!-- RECOMENDACIÓN: el informe -->
+    <section class="vista" id="vista-reco" hidden>
+      <div class="reco-vacio" id="reco-vacio" hidden>
+        <h1>Primero, cuéntanos qué has sembrado</h1>
+        <p>Con las tres últimas campañas de tu parcela calculamos qué legumbre te conviene.</p>
+        <a class="btn btn--principal" href="#/mi-parcela">Ir a mi parcela</a>
+      </div>
       <section class="bloque cargando" id="cargando" hidden aria-live="polite">
         <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <p>Revisando 40 años de clima y el suelo de tu parcela…</p>
@@ -142,13 +170,6 @@
           </div>
         </section>
 
-        <section class="bloque" id="bloque-zonas" aria-labelledby="t-zonas" hidden>
-          <div class="bloque__cabeza">
-            <h2 id="t-zonas">¿Qué se siembra en Castilla y León?</h2>
-            <p class="entradilla">Dónde se siembra más de cada legumbre. Acerca el mapa y verás lo que hay sembrado en cada parcela.</p>
-          </div>
-          <div id="zonas"></div>
-        </section>
 
         <section class="bloque" aria-labelledby="t-primaveras">
           <div class="bloque__cabeza">
@@ -175,7 +196,7 @@
 
         <section class="acciones">
           <button class="btn btn--oscuro" id="boton-imprimir">Descargar informe para mi técnico (PDF)</button>
-          <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
+          <a class="btn btn--claro" href="#/mi-parcela">Cambiar lo que he sembrado</a>
         </section>
         </div>
 
@@ -217,8 +238,20 @@
     </section>
 
 
+
   </main>
   <article class="informe" id="informe" aria-hidden="true"></article>
+
+  <div class="buscador-mapa" id="buscador-mapa" role="dialog" aria-modal="true" aria-labelledby="t-buscador" hidden>
+    <header class="buscador-mapa__cabeza">
+      <h2 id="t-buscador">Busca tu finca en el mapa</h2>
+      <select id="buscador-provincia" aria-label="Provincia"></select>
+      <button type="button" class="buscador-mapa__cerrar" id="btn-cerrar-mapa" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="mapa-buscador" class="mapa"></div>
+    <p class="buscador-mapa__pista" id="buscador-pista">Acércate con la rueda del ratón o con los dedos hasta ver las lindes y pincha en tu finca</p>
+    <div class="buscador-mapa__ficha" id="buscador-ficha" hidden></div>
+  </div>
 
   <footer class="pie">
     <p>Proyecto para NASA Space Apps Challenge 2026, reto Field Shift.</p>
@@ -226,7 +259,7 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=20261115b"></script>
+  <script src="app.js?v=20261115b"></script>
 </body>
 </html>
