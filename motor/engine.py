@@ -834,7 +834,7 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         "cereales": {k: historico_cultivo(k) for k in dict.fromkeys(["trigo", "cebada", *cultivos_actuales])
                      if k in CULTIVOS_ROTACION},
         "eventos_cereal": _eventos_anuales(riesgos_cereal, series, idx_rec),
-        "pac_eur_ha_por_rotacion": _PAC_HASTA_70_HA,   # ecorrégimen, una vez por rotación (como en valor_base)
+        "pac_eur_ha_por_rotacion": 0.0,   # sin ayudas de la PAC, como en valor_base
     }
     rotacion_actual = {
         "cultivos":        cultivos_actuales,
