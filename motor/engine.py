@@ -685,6 +685,26 @@ def _rendimientos_anuales(c: dict, riesgos: list[dict], series: dict, idx: list[
     return out
 
 
+
+def _margenes_anuales(c: dict, precio_c: dict, riesgos: list[dict], series: dict, idx: list[int],
+                      secano: bool, factor_agua: float, factor_suelo: float = 1.0) -> list[float | None]:
+    """Margen (€/ha) de cada año de idx con el clima real de ese año. None si no hay dato."""
+    rend = _rendimientos_anuales(c, riesgos, series, idx, secano, factor_agua, factor_suelo)
+    return [None if r is None else round(_margen(precio_c, r), 1) for r in rend]
+
+
+def _eventos_anuales(riesgos: list[dict], series: dict, idx: list[int]) -> list[list[str]]:
+    """Qué riesgos se dieron cada año de idx (etiquetas), para explicar los años malos."""
+    out = []
+    for i in idx:
+        ev = []
+        for r in riesgos:
+            s = series.get(r["serie"])
+            if s is not None and s[i] is not None and _es_malo(s[i], r):
+                ev.append(r["etiqueta"])
+        out.append(ev)
+    return out
+
 def _rendimiento_esperado(c: dict, riesgos: list[dict], series: dict, idx: list[int],
                           idx_rec: list[int], secano: bool, factor_agua: float,
                           factor_suelo: float = 1.0) -> float:
@@ -803,6 +823,19 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         d["valor_eur_ha"] = round(d["valor_eur_ha"], 1)
     # Los cereales que van detrás de la leguminosa (trigo y cebada), con el clima de la parcela
     margen_trigo, margen_cebada = margen_cultivo("trigo"), margen_cultivo("cebada")
+    # Histórico año a año (últimos 15 años) para el simulador de la web
+    def historico_cultivo(clave: str) -> list[float | None]:
+        c = CULTIVOS_ROTACION[clave]
+        if not c["invierno"]:
+            return [round(_margen(c), 1) for _ in idx_rec]
+        return _margenes_anuales(c, c, riesgos_cereal, series, idx_rec, secano, factor_agua)
+    historico = {
+        "anios": [_anios[i] for i in idx_rec] if _anios else [],
+        "cereales": {k: historico_cultivo(k) for k in dict.fromkeys(["trigo", "cebada", *cultivos_actuales])
+                     if k in CULTIVOS_ROTACION},
+        "eventos_cereal": _eventos_anuales(riesgos_cereal, series, idx_rec),
+        "pac_eur_ha_por_rotacion": _PAC_HASTA_70_HA,   # ecorrégimen, una vez por rotación (como en valor_base)
+    }
     rotacion_actual = {
         "cultivos":        cultivos_actuales,
         "valor_eur_ha_3c": valor_actual,
@@ -888,6 +921,9 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
                                                      agua_util, factor_agua, pendiente, clase_pendiente),
             "rendimiento_esperado_kg_ha": round(rendimiento),
             "margen_campana_eur_ha": round(margen_leg, 1),
+            "historico_margen_eur_ha": _margenes_anuales(leg, economia, riesgos, series, idx_rec, secano,
+                                                         factor_agua, factor_suelo * factor_prov),
+            "historico_eventos":    _eventos_anuales(riesgos, series, idx_rec),
             "datos_que_faltan":     _datos_que_faltan(clave, leg, suelo, drenaje, secano),
             "revisar_con_tecnico":  leg.get("revisar_con_tecnico", ""),
             "factores":             _factores(
@@ -917,6 +953,7 @@ def run_motor(parcela: dict, suelo: dict | None, clima: dict | None,
         "rotacion_actual": rotacion_actual,
         "ranking":         ranking,
         "descartadas":     descartadas,
+        "historico":       historico,
         "calendario":      _calendario(),
         "avisos":          avisos,
         "confianza":       _confianza(vegetacion, series, _anios),

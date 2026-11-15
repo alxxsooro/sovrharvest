@@ -207,6 +207,84 @@ def sigpac_ejemplo():
 
 
 # ---------------------------------------------------------------------------
+# /zonas — mejor leguminosa en ~35 puntos de cereal de secano de CyL
+# ---------------------------------------------------------------------------
+
+@app.get("/zonas")
+def zonas(recalcular: bool = Query(False)):
+    """Devuelve el mapa precalculado. Si no existe, lo calcula en segundo plano
+    (unos minutos) y mientras tanto responde con el progreso."""
+    try:
+        from datos import zonas as _zonas
+    except ImportError as e:
+        return JSONResponse(status_code=503, content={"error": f"No se puede calcular el mapa: {e}"})
+    res = None if recalcular else _zonas.leer()
+    if res is not None:
+        return res
+    if not _zonas.estado["calculando"]:
+        import threading
+        threading.Thread(target=_zonas.calcular, daemon=True).start()
+    e = _zonas.estado
+    return JSONResponse(status_code=202, content={
+        "estado": "calculando", "hechos": e["hechos"], "total": e["total"], "error": e["error"]})
+
+
+# ---------------------------------------------------------------------------
+# /riesgo — riesgo de enfermedades por el tiempo de las últimas dos semanas (NASA POWER)
+# ---------------------------------------------------------------------------
+
+@app.get("/riesgo")
+def riesgo(lat: float = Query(...), lon: float = Query(...)):
+    try:
+        from datos import riesgo as _r
+        return _r.riesgo_punto(lat, lon)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse(status_code=503, content={"error": f"No se pudo calcular el riesgo: {e}"})
+
+
+@app.get("/riesgo/zonas")
+def riesgo_zonas():
+    """Riesgo en los puntos de /zonas. Se calcula una vez al día en segundo plano."""
+    try:
+        from datos import riesgo as _r
+        from datos import zonas as _z
+    except ImportError as e:
+        return JSONResponse(status_code=503, content={"error": str(e)})
+    res = _r.leer_zonas()
+    if res is not None:
+        return res
+    if not _r.estado["calculando"]:
+        import threading
+        threading.Thread(target=_r.calcular_zonas, args=(_z.PUNTOS,), daemon=True).start()
+    e = _r.estado
+    return JSONResponse(status_code=202, content={
+        "estado": "calculando", "hechos": e["hechos"], "total": e["total"] or len(_z.PUNTOS)})
+
+
+# ---------------------------------------------------------------------------
+# /cultivos — qué hay sembrado: parcelas (PAC, FEGA) y superficie por provincia (MAPA)
+# ---------------------------------------------------------------------------
+
+@app.get("/cultivos/tesela/{z}/{x}/{y}")
+def cultivos_tesela(z: int, x: int, y: int):
+    if z < 13 or z > 16:
+        return JSONResponse(status_code=400, content={"error": "Solo de zoom 13 a 16"})
+    try:
+        from datos import cultivos as _c
+        return _c.tesela(z, x, y)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse(status_code=502, content={"error": f"El SIGPAC no responde: {e}"})
+
+
+@app.get("/cultivos/provincias")
+def cultivos_provincias():
+    from motor.engine import _REND_PROVINCIA, PROVINCIAS as _P
+    ha = {c: {str(p): v[1] for p, v in t.items() if p != "CyL"} for c, t in _REND_PROVINCIA.items()}
+    return {"fuente": "Anuario de Estadística del MAPA 2023 (campaña 2022; garbanzo, 2021): superficie de secano",
+            "provincias": {str(k): v for k, v in _P.items()}, "hectareas": ha}
+
+
+# ---------------------------------------------------------------------------
 # /analyze
 # ---------------------------------------------------------------------------
 

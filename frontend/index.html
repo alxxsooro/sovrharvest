@@ -123,6 +123,12 @@
       </section>
 
       <div id="resultados" hidden>
+        <nav class="pestanas-res" role="tablist" aria-label="Partes del resultado">
+          <button type="button" role="tab" id="tab-reco" aria-selected="true" aria-controls="panel-reco">Recomendación</button>
+          <button type="button" role="tab" id="tab-sim" aria-selected="false" aria-controls="panel-sim">¿Y si lo hubiera hecho antes?</button>
+          <button type="button" role="tab" id="tab-san" aria-selected="false" aria-controls="panel-san">Enfermedades y cereal</button>
+        </nav>
+        <div class="panel-res" id="panel-reco" role="tabpanel" aria-labelledby="tab-reco">
         <section class="veredicto" id="veredicto" aria-labelledby="t-veredicto"></section>
 
         <section class="bloque" aria-labelledby="t-comparar">
@@ -134,6 +140,14 @@
             <ol class="ranking" id="ranking"></ol>
             <article class="detalle" id="detalle" aria-live="polite"></article>
           </div>
+        </section>
+
+        <section class="bloque" id="bloque-zonas" aria-labelledby="t-zonas" hidden>
+          <div class="bloque__cabeza">
+            <h2 id="t-zonas">¿Qué se siembra en Castilla y León?</h2>
+            <p class="entradilla">Dónde se siembra más de cada legumbre. Acerca el mapa y verás lo que hay sembrado en cada parcela.</p>
+          </div>
+          <div id="zonas"></div>
         </section>
 
         <section class="bloque" aria-labelledby="t-primaveras">
@@ -160,19 +174,55 @@
         </section>
 
         <section class="acciones">
-          <button class="btn btn--oscuro" id="boton-imprimir">Imprimir para mi técnico</button>
+          <button class="btn btn--oscuro" id="boton-imprimir">Descargar informe para mi técnico (PDF)</button>
           <button type="button" class="btn btn--claro" data-ir="paso-siembra">Cambiar lo que he sembrado</button>
         </section>
+        </div>
+
+        <div class="panel-res" id="panel-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+          <section class="bloque" aria-labelledby="t-sim">
+            <div class="bloque__cabeza">
+              <h2 id="t-sim">¿Y si hubieras empezado hace 15 años?</h2>
+              <p class="entradilla">Con el clima real de cada año en tu zona: lo que habrías ganado metiendo una legumbre cada tres años, frente a lo que siembras ahora.</p>
+            </div>
+            <div id="simulador"></div>
+          </section>
+        </div>
+
+        <div class="panel-res" id="panel-san" role="tabpanel" aria-labelledby="tab-san" hidden>
+          <section class="bloque" id="bloque-riesgo" aria-labelledby="t-riesgo">
+            <div class="bloque__cabeza">
+              <h2 id="t-riesgo">¿Hay riesgo de enfermedades ahora cerca de tu finca?</h2>
+              <p class="entradilla">Con el tiempo de las dos últimas semanas medido por NASA, comparado con lo normal en estas fechas.</p>
+            </div>
+            <div id="riesgo-ahora"></div>
+          </section>
+          <section class="bloque" aria-labelledby="t-san">
+            <div class="bloque__cabeza">
+              <h2 id="t-san">Enfermedades de las legumbres en tu zona, año a año</h2>
+              <p class="entradilla">Qué tiempo las favorece y cuántos de los últimos 15 años lo hubo en tu comarca.</p>
+            </div>
+            <div id="sanidad"></div>
+          </section>
+          <section class="bloque" aria-labelledby="t-cereal">
+            <div class="bloque__cabeza">
+              <h2 id="t-cereal">Lo que gana el cereal de después</h2>
+              <p class="entradilla">La legumbre no solo deja nitrógeno: el trigo y la cebada que vienen detrás rinden más.</p>
+            </div>
+            <div id="cereal-despues"></div>
+          </section>
+        </div>
         <ul class="avisos" id="avisos"></ul>
       </div>
     </section>
 
 
   </main>
+  <article class="informe" id="informe" aria-hidden="true"></article>
 
   <footer class="pie">
     <p>Proyecto para NASA Space Apps Challenge 2026, reto Field Shift.</p>
-    <p>Clima: NASA POWER. Vegetación: MODIS/HLS. Suelo: SoilGrids (ISRIC). Mapa: OpenStreetMap, Esri, SIGPAC (FEGA) y es-atlas.</p>
+    <p>Clima: NASA POWER. Vegetación: MODIS/HLS. Suelo: SoilGrids (ISRIC). Mapa: ortofoto PNOA (IGN), OpenStreetMap, SIGPAC (FEGA) y es-atlas.</p>
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

@@ -132,9 +132,9 @@ const cargarProvincias = () => (provinciasPromesa ||= fetch("castilla-y-leon.geo
 function crearMapa(id) {
   if (estado.mapas[id]) return estado.mapas[id];
   const mapa = L.map(id, { zoomControl: false, attributionControl: true }).setView([41.75, -4.75], 7);
-  const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" });
-  const nombresSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
-  const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const satelite = L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/jpeg", { maxZoom: 19, attribution: "Ortofoto PNOA © Instituto Geográfico Nacional" });
+  const nombresSat = L.tileLayer("https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/png", { maxZoom: 19, attribution: "© IGN" });
+  const calles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
   // Límites de parcelas SIGPAC: dos servicios oficiales por si uno no responde
   const recintosJunta = L.tileLayer.wms("https://idecyl.jcyl.es/geoserver/agricultura/wms", { layers: "spac_recinto_25", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC CyL © Junta de Castilla y León" });
   const recintosFega = L.tileLayer.wms("https://wms.mapa.gob.es/sigpac/wms", { layers: "recinto", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC © FEGA" });
@@ -220,7 +220,7 @@ function avisoEjemplo() {
   const ej = (estado.parcela?.origen === "ejemplo") || (estado.datos?.origen === "ejemplo");
   const av = $("#aviso-ejemplo");
   av.hidden = !ej || !estado.parcela || document.body.classList.contains("modo-intro");
-  av.textContent = "Estás viendo parcelas y datos de ejemplo inventados. Cuando esté conectada la API saldrán los datos reales.";
+  av.textContent = "Esta es la parcela de ejemplo, con datos inventados. Para ver una real, pulsa «Cambiar de parcela» y escribe su referencia SIGPAC o su dirección.";
 }
 
 // Entrada: mapa de España que se acerca a Castilla y León al hacer scroll
@@ -234,7 +234,7 @@ const tope = (x) => Math.max(0, Math.min(1, x));
 async function mostrarEntrar() {
   if (!intro.mapa) {
     intro.mapa = L.map("mapa-intro", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0, fadeAnimation: false });
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imágenes © Esri" }).addTo(intro.mapa);
+    L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/jpeg", { maxZoom: 19, attribution: "Ortofoto PNOA © Instituto Geográfico Nacional" }).addTo(intro.mapa);
     const geo = await cargarComunidades();
     intro.regiones = L.geoJSON(geo, { interactive: false }).addTo(intro.mapa);
     intro.regiones.eachLayer((c) => { if (c.feature.properties.codigo === "07") intro.cyl = c; });
@@ -433,7 +433,7 @@ async function pincharMapa(e) {
   if (!CFG.API_URL) { aviso("Para ver otras parcelas hace falta conectar la API."); return; }
   if (estado.buscandoClic) return;
   estado.buscandoClic = true;
-  const marca = L.circleMarker(e.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#2f6e99", fillOpacity: 1 }).addTo(estado.mapas["mapa-parcela"]);
+  $("#mapa-parcela").classList.add("buscando");
   pintarFicha({}, true);
   try {
     const r = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/sigpac/punto?${new URLSearchParams({ lat: e.latlng.lat, lon: e.latlng.lng })}`);
@@ -444,7 +444,7 @@ async function pincharMapa(e) {
   } catch (err) {
     pintarFicha(activa());
     aviso(err.message);
-  } finally { marca.remove(); estado.buscandoClic = false; }
+  } finally { $("#mapa-parcela").classList.remove("buscando"); estado.buscandoClic = false; }
 }
 
 function aviso(texto) {
@@ -500,6 +500,13 @@ async function cargarAnalisis(parcela, r) {
     if (!resp.ok) throw new Error(`el servidor respondió ${resp.status}`);
     return resp.json();
   }
+  if (CFG.API_URL && parcela.origen === "ejemplo" && parcela.centro) {
+    try {
+      const q = new URLSearchParams({ lat: parcela.centro.lat, lon: parcela.centro.lon, rotacion: r.rotacion.join(","), riego: r.riego, prioridad: r.prioridad });
+      const resp = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/analyze?${q}`);
+      if (resp.ok) return resp.json();
+    } catch { /* sin API: datos del archivo */ }
+  }
   const resp = await fetch(`../contrato/${parcela.analisis || "ejemplo.json"}`);
   if (!resp.ok) throw new Error("no se encuentran los datos de ejemplo");
   const d = await resp.json();
@@ -528,13 +535,37 @@ async function analizar(ev, { quieto = false } = {}) {
 }
 
 // ---------- 3. resultados ----------
-const precioN = (d) => d.economia?.precio_n?.valor_eur_kg_n ?? d.economia?.precio_n_defecto_eur_kg ?? 1.2;
+const precioMercado = (d) => d.economia?.precio_n?.valor_eur_kg_n ?? d.economia?.precio_n_defecto_eur_kg ?? 1.2;
+const precioN = (d) => precioMercado(d) * (estado.factorN ?? 1);
+// Ranking ordenado con el precio del abono elegido (el del motor usa el de mercado)
+// Puntuación de 0 a 100 con tres factores: dinero (50 %), clima de tu zona (30 %) y tu tierra (20 %)
+const PESOS = { dinero: 0.5, clima: 0.3, tierra: 0.2 };
+const NIVEL_NUM = { bien: 1, regular: 0.5, mal: 0 };
+function puntuaciones(d) {
+  const r = d.ranking || [];
+  const vs = r.map((l) => valor(l, d)), min = Math.min(...vs), max = Math.max(...vs);
+  const n = Math.max(1, Math.min(15, (d.clima?.anios || []).length || 15));
+  return Object.fromEntries(r.map((l) => {
+    const dinero = max > min ? (valor(l, d) - min) / (max - min) : 1;
+    const clima = Math.min(1, (l.anios_buenos_15 ?? 0) / n);
+    const tierra = NIVEL_NUM[l.factores?.suelo?.nivel] ?? 0.5;
+    return [l.cultivo, { dinero, clima, tierra, total: Math.round(100 * (PESOS.dinero * dinero + PESOS.clima * clima + PESOS.tierra * tierra)) }];
+  }));
+}
+const ordenar = (d) => {
+  const p = puntuaciones(d);
+  return [...(d.ranking || [])].sort((a, b) => p[b.cultivo].total - p[a.cultivo].total || valor(b, d) - valor(a, d)).map((l, i) => ({ ...l, puesto: i + 1, nota: p[l.cultivo] }));
+};
+const medidor = (v) => `<span class="medidor" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${v * 5 > i + 0.25 ? "lleno" : ""}"></i>`).join("")}</span>`;
+const nivelTxt = (v) => (v >= 0.75 ? "muy bien" : v >= 0.45 ? "bien" : v >= 0.2 ? "regular" : "flojo");
+const ESCENARIOS_N = [[0.7, "−30 %"], [1, "Actual"], [1.3, "+30 %"], [1.6, "+60 %", "como en 2022"]];
 const valor = (l, d) => l.valor_base_eur_ha_3c + l.credito_n_kg_ha * precioN(d);
 
 function pintar(d) {
   const av = $("#aviso-ejemplo");
   av.hidden = d.origen !== "ejemplo";
-  av.textContent = d.origen === "ejemplo" ? "Estás viendo datos de ejemplo inventados. Cuando esté conectada la API, saldrán los datos reales de tu parcela." : "";
+  av.textContent = d.origen === "ejemplo" ? "Esta es la parcela de ejemplo, con datos inventados. Para ver una real, pulsa «Cambiar de parcela» y escribe su referencia SIGPAC o su dirección." : "";
+  estado.factorN = 1;
   estado.seleccion = d.ranking?.[0]?.cultivo || null;
   estado.plan = estado.seleccion;
   pintarVeredicto(d);
@@ -545,6 +576,10 @@ function pintar(d) {
   pintarPlan(d);
   pintarTierra(d.suelo);
   $("#avisos").innerHTML = "";
+  pintarZonas();
+  estado.simLeg = null;
+  pintarSimulador(d); pintarSanidad(d); pintarCerealDespues(d);
+  estado.riesgoPintado = false;
 }
 
 function insignias(d) {
@@ -562,7 +597,15 @@ const insigniasHTML = (cultivo, ins) => {
   return out.length ? `<span class="insignias">${out.join("")}</span>` : "";
 };
 
+function cambiarPrecioN(f) {
+  estado.factorN = f;
+  const d = estado.datos;
+  pintarVeredicto(d); pintarComparar(d); pintarDetalle(d); pintarSimulador(d);
+}
+
 function pintarVeredicto(d) {
+  setTimeout(() => document.querySelectorAll(".precio-abono__opciones button").forEach((b) => (b.onclick = () => cambiarPrecioN(Number(b.dataset.f)))), 0);
+  d = { ...d, ranking: ordenar(d) };
   const lugar = estado.lugar || d.parcela?.lugar || "tu parcela";
   const actual = d.rotacion_actual;
   const top = d.ranking?.[0];
@@ -590,7 +633,10 @@ function pintarVeredicto(d) {
     <div class="dinero">
       <h3>Euros por hectárea en 3 campañas</h3>
       ${filas.map((f) => `<div class="barra-eur ${f.c}"><span>${esc(f.n)}</span><div class="barra-eur__pista"><div class="barra-eur__relleno" style="width:${(f.v / max) * 100}%"></div></div><strong>${eur(f.v)}</strong></div>`).join("")}
-      <p class="precio-n">Abono a <strong>${num(precioN(d), 2)} €/kg N</strong>, precio de mercado${pn?.fecha ? ` (${esc(pn.fecha.slice(0, 7).split("-").reverse().join("/"))})` : ""}${pn?.url ? ` · <a href="${esc(pn.url)}" target="_blank" rel="noopener">fuente</a>` : ""}</p>
+      <div class="precio-abono">
+        <p>¿Y si cambia el precio del abono? <span>Ahora ${num(precioMercado(d), 2)} €/kg de nitrógeno${pn?.fecha ? `, ${esc(pn.fecha.slice(0, 7).split("-").reverse().join("/"))}` : ""}${pn?.url ? ` · <a href="${esc(pn.url)}" target="_blank" rel="noopener">fuente</a>` : ""}</span></p>
+        <div class="precio-abono__opciones" role="radiogroup" aria-label="Precio del abono">${ESCENARIOS_N.map(([f, t, x]) => `<button type="button" role="radio" data-f="${f}" aria-checked="${(estado.factorN ?? 1) === f}" title="${x || ""}"><b>${t}</b><small>${num(precioMercado(d) * f, 2)} €/kg</small></button>`).join("")}</div>
+      </div>
       <details class="como-calculamos"><summary>¿Cómo lo calculamos?</summary><ol>
         <li>Quitamos las legumbres que no aguantan tu tierra.</li>
         <li>Contamos los años malos de cada una por sequía, calor o heladas. Los últimos 15 años pesan la mitad.</li>
@@ -629,16 +675,18 @@ function resumenLeg(l) {
 }
 
 function pintarComparar(d) {
-  const ranking = d.ranking || [], desc = d.descartadas || [];
+  const ranking = ordenar(d), desc = d.descartadas || [];
   const actual = d.rotacion_actual.valor_eur_ha_3c;
   const difs = ranking.map((l) => valor(l, d) - actual);
+  $("#ranking").dataset.pesos = "";
   const maxAbs = Math.max(1, ...difs.map(Math.abs));
   $("#ranking").innerHTML = ranking.map((l, i) => {
     const dif = difs[i];
     return `<li><button type="button" class="puesto-fila ${i < 3 ? `puesto-fila--${MEDALLA[i]}` : ""}" data-col="${esc(l.cultivo)}" aria-pressed="${l.cultivo === estado.seleccion}">
       <span class="puesto-fila__num">${l.puesto}</span>
-      <span class="puesto-fila__txt"><strong>${esc(nombre(l.cultivo))}</strong><small>${esc(resumenLeg(l))}</small></span>
-      <span class="puesto-fila__eur ${dif >= 0 ? "positivo" : "negativo"}"><b>${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</b><small>por ha frente a lo de ahora</small>
+      <span class="puesto-fila__txt"><strong>${esc(nombre(l.cultivo))}</strong>
+        <span class="puesto-fila__notas"><span>${medidor(l.nota.dinero)}Dinero</span><span>${medidor(l.nota.clima)}Clima</span><span>${medidor(l.nota.tierra)}Tierra</span></span></span>
+      <span class="puesto-fila__eur ${dif >= 0 ? "positivo" : "negativo"}"><em class="puesto-fila__nota">${l.nota.total}<small>/100</small></em><b>${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</b><small>por ha frente a lo de ahora</small>
         <i class="puesto-fila__barra"><i style="width:${(Math.abs(dif) / maxAbs) * 100}%"></i></i></span>
     </button></li>`;
   }).join("") + (desc.length ? `<li class="ranking__sep">No valen para tu tierra</li>` + desc.map((x) => `<li><div class="puesto-fila puesto-fila--no">
@@ -653,9 +701,10 @@ function pintarComparar(d) {
 }
 
 function pintarDetalle(d) {
-  const l = (d.ranking || []).find((x) => x.cultivo === estado.seleccion);
+  const orden = ordenar(d);
+  const l = orden.find((x) => x.cultivo === estado.seleccion);
   if (!l) { $("#detalle").innerHTML = ""; return; }
-  const top = d.ranking[0];
+  const top = orden[0];
   const dif = valor(l, d) - d.rotacion_actual.valor_eur_ha_3c;
   const frenteTop = l.puesto > 1 ? valor(top, d) - valor(l, d) : 0;
   const nom = nombre(l.cultivo), nomMin = nom.toLowerCase();
@@ -674,6 +723,12 @@ function pintarDetalle(d) {
       <div><strong class="${dif >= 0 ? "positivo" : "negativo"}">${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}</strong>por hectárea en 3 campañas</div>
       <div><strong>${l.anios_buenos_15} de 15</strong>años que habría salido bien</div>
       <div><strong>${l.credito_n_kg_ha} kg</strong>de nitrógeno gratis para el cereal ${tip("n")}</div>
+    </div>
+    <h4 class="detalle__sub">Su nota: ${l.nota.total} de 100</h4>
+    <div class="desglose">
+      ${[["dinero", "Dinero", `${dif >= 0 ? "+" : "−"}${eur(Math.abs(dif))}/ha frente a lo de ahora`], ["clima", "Clima de tu zona", `${l.anios_buenos_15} de 15 años buenos`], ["tierra", "Tu tierra", esc(l.factores?.suelo?.texto || "")]].map(([k, t, x]) => `
+        <div class="desglose__fila"><span class="desglose__nombre">${t}<small>${Math.round(PESOS[k] * 100)} % de la nota</small></span>
+        <span class="desglose__barra"><i style="width:${Math.round(l.nota[k] * 100)}%"></i></span><span class="desglose__txt"><b>${nivelTxt(l.nota[k])}</b>${x}</span></div>`).join("")}
     </div>
     <h4 class="detalle__sub">Por qué</h4>
     <ul class="historia">${l.motivos.map((m) => `<li>${ico("i-brote")}<span>${esc(m)}</span></li>`).join("")}</ul>
@@ -885,6 +940,462 @@ function pintarTierra(s) {
 }
 
 
+
+// ---------- 7. la mejor legumbre en cada zona de Castilla y León ----------
+const COLOR_LEG = { lenteja: "#a65628", garbanzo: "#e6a01e", guisante: "#2e9e44", veza_avena: "#6f57c9", yeros: "#1c8fd1", altramuz: "#e0457b" };
+const INICIAL_LEG = { lenteja: "L", garbanzo: "G", guisante: "Gu", veza_avena: "V", yeros: "Y", altramuz: "A" };
+const COLOR_CULTIVO = { ...COLOR_LEG, habas: "#8a6d3b", trigo: "#ecd9a0", cebada: "#e2cf9d", centeno: "#ddd2b6", avena: "#ddd2b6", triticale: "#ddd2b6", girasol: "#f3dc6b", colza: "#e9e27a", alfalfa: "#b9d7a8", barbecho: "#efe8da", otro: "#d7d9d2" };
+const NOMBRE_GRUPO = { trigo: "Trigo", cebada: "Cebada", centeno: "Centeno", avena: "Avena", triticale: "Triticale", girasol: "Girasol", colza: "Colza", alfalfa: "Alfalfa", barbecho: "Barbecho", habas: "Habas", otro: "Otro cultivo" };
+const nombreGrupo = (g) => NOMBRE_GRUPO[g] || nombre(g);
+const api = (ruta) => `${CFG.API_URL.replace(/\/$/, "")}${ruta}`;
+const cm = { mapa: null, provincias: null, parcelas: null, teselas: {}, ha: null, filtro: "todas", ganan: null, verGanan: false };
+
+async function pintarZonas() {
+  if (!CFG.API_URL) { $("#bloque-zonas").hidden = true; return; }
+  $("#bloque-zonas").hidden = false;
+  try {
+    if (!cm.ha) cm.ha = await (await fetch(api("/cultivos/provincias"))).json();
+  } catch { $("#bloque-zonas").hidden = true; return; }
+  if (!geoCyl) geoCyl = await cargarProvincias();
+  if (!cm.mapa) {
+    $("#zonas").innerHTML = `
+      <div class="cultivos-barra">
+        <div class="cultivos-filtros" role="radiogroup" aria-label="Qué ver">
+          <button type="button" role="radio" data-f="todas" aria-checked="true">La que más se siembra</button>
+          ${["guisante", "lenteja", "garbanzo", "veza_avena", "yeros"].map((c) => `<button type="button" role="radio" data-f="${c}" aria-checked="false"><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}</button>`).join("")}
+        </div>
+        <label class="cultivos-ganan"><input type="checkbox" id="ver-ganan"> Dónde más ganaría cada una</label>
+      </div>
+      <div class="cultivos-marco"><div id="mapa-cultivos" class="mapa mapa--cultivos"></div>
+        <div class="cultivos-pista" id="cultivos-pista">Acerca el mapa a una zona para ver qué hay sembrado en cada parcela</div>
+        <div class="cultivos-leyenda" id="cultivos-leyenda"></div></div>
+      <p class="cultivos-fuente">Por provincias: superficie de secano del Anuario de Estadística del MAPA. De cerca: lo que cada agricultor declaró en la PAC en cada parcela (capa «Cultivo declarado» del SIGPAC, FEGA).</p>`;
+    cm.mapa = L.map("mapa-cultivos", { zoomControl: true, scrollWheelZoom: false, minZoom: 6, maxZoom: 17 }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "base-gris", attribution: "© OpenStreetMap" }).addTo(cm.mapa);
+    cm.mapa.on("focus click", () => cm.mapa.scrollWheelZoom.enable());
+    cm.parcelas = L.layerGroup().addTo(cm.mapa);
+    cm.mapa.on("moveend", cargarParcelasVisibles);
+    $("#zonas").querySelectorAll(".cultivos-filtros button").forEach((b) => (b.onclick = () => {
+      cm.filtro = b.dataset.f;
+      $("#zonas").querySelectorAll(".cultivos-filtros button").forEach((x) => x.setAttribute("aria-checked", x === b));
+      estilarProvincias(); pintarGanan();
+    }));
+    $("#ver-ganan").onchange = (e) => { cm.verGanan = e.target.checked; pintarGanan(); };
+    if (estado.parcela?.centro) L.marker([estado.parcela.centro.lat, estado.parcela.centro.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:#b83a2c">${ico("i-pin")}</span>`, iconSize: [36, 36], iconAnchor: [18, 34] }), title: "Tu parcela" }).addTo(cm.mapa).bindTooltip("Tu parcela");
+  }
+  if (cm.provincias) cm.provincias.remove();
+  cm.provincias = L.geoJSON(geoCyl, { style: estiloProvincia, onEachFeature: (f, capa) => capa.bindTooltip(() => tooltipProvincia(f), { sticky: true, className: "tip-cultivos" }) }).addTo(cm.mapa);
+  estilarProvincias();
+  setTimeout(() => cm.mapa.invalidateSize(), 50);
+}
+
+const haProv = (cultivo, cod) => Number(cm.ha?.hectareas?.[cultivo]?.[String(cod)] || 0);
+const LEG_MAPA = ["guisante", "lenteja", "garbanzo", "veza_avena", "yeros"];
+function dominante(cod) {
+  const v = LEG_MAPA.map((c) => [c, haProv(c, cod)]).sort((a, b) => b[1] - a[1]);
+  const total = v.reduce((a, x) => a + x[1], 0);
+  return { cultivo: v[0][0], ha: v[0][1], cuota: total ? v[0][1] / total : 0, total };
+}
+function estiloProvincia(f) {
+  const cod = Number(f.properties.codigo);
+  if (cm.filtro === "todas") {
+    const d = dominante(cod);
+    return { color: "#fff", weight: 2, fillColor: COLOR_LEG[d.cultivo], fillOpacity: 0.25 + 0.5 * d.cuota };
+  }
+  const max = Math.max(...Object.keys(cm.ha.provincias).map((k) => haProv(cm.filtro, k)), 1);
+  const v = haProv(cm.filtro, cod) / max;
+  return { color: "#fff", weight: 2, fillColor: COLOR_LEG[cm.filtro], fillOpacity: v > 0 ? 0.08 + 0.72 * v : 0.03 };
+}
+function estilarProvincias() {
+  if (!cm.provincias) return;
+  if (cm.mapa.getZoom() >= 13) cm.provincias.setStyle({ fillOpacity: 0, weight: 1.5, color: "#6b7466" });
+  else cm.provincias.setStyle(estiloProvincia);
+  pintarLeyendaCultivos();
+}
+function tooltipProvincia(f) {
+  const cod = f.properties.codigo;
+  const filas = LEG_MAPA.map((c) => [c, haProv(c, cod)]).sort((a, b) => b[1] - a[1]);
+  return `<b>${esc(f.properties.nombre)}</b><br>${filas.map(([c, h]) => `<span class="tip-fila"><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}<b>${h.toLocaleString("es-ES")} ha</b></span>`).join("")}`;
+}
+function pintarLeyendaCultivos() {
+  const z = cm.mapa.getZoom();
+  const leg = $("#cultivos-leyenda");
+  if (z >= 13) {
+    const grupos = ["guisante", "lenteja", "garbanzo", "veza_avena", "yeros", "altramuz", "trigo", "cebada", "girasol", "barbecho", "otro"];
+    leg.innerHTML = `<b>Qué hay sembrado</b>${grupos.map((g) => `<span><i style="background:${COLOR_CULTIVO[g]}"></i>${esc(nombreGrupo(g))}</span>`).join("")}`;
+  } else if (cm.filtro === "todas") {
+    leg.innerHTML = `<b>La legumbre que más se siembra</b>${LEG_MAPA.map((c) => `<span><i style="background:${COLOR_LEG[c]}"></i>${esc(nombre(c))}</span>`).join("")}<small>Color más fuerte: esa legumbre ocupa más parte del total</small>`;
+  } else {
+    leg.innerHTML = `<b>Hectáreas de ${esc(nombre(cm.filtro).toLowerCase())}</b><span class="escala-ha" style="--c:${COLOR_LEG[cm.filtro]}"><i></i>poca → mucha</span>`;
+  }
+  $("#cultivos-pista").hidden = z >= 13;
+}
+
+async function cargarParcelasVisibles() {
+  estilarProvincias();
+  const z = cm.mapa.getZoom();
+  if (z < 13) { cm.parcelas.clearLayers(); cm.teselas = {}; return; }
+  const zt = 14, b = cm.mapa.getBounds();
+  const t = (lat, lon) => ({ x: Math.floor((lon + 180) / 360 * 2 ** zt), y: Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** zt) });
+  const a = t(b.getNorth(), b.getWest()), c = t(b.getSouth(), b.getEast());
+  const visibles = new Set();
+  for (let x = a.x; x <= c.x; x++) for (let y = a.y; y <= c.y; y++) visibles.add(`${zt}/${x}/${y}`);
+  if (visibles.size > 40) { aviso2("Acerca un poco más el mapa para ver las parcelas"); return; }
+  Object.keys(cm.teselas).forEach((k) => { if (!visibles.has(k)) { cm.teselas[k]?.remove?.(); delete cm.teselas[k]; } });
+  $("#cultivos-pista").hidden = true;
+  for (const k of visibles) {
+    if (cm.teselas[k]) continue;
+    cm.teselas[k] = "cargando";
+    fetch(api(`/cultivos/tesela/${k}`)).then((r) => (r.ok ? r.json() : Promise.reject())).then((g) => {
+      if (cm.teselas[k] !== "cargando") return;
+      cm.teselas[k] = L.geoJSON(g, {
+        style: (f) => ({ color: "#ffffff", weight: 0.6, fillColor: COLOR_CULTIVO[f.properties.g] || COLOR_CULTIVO.otro, fillOpacity: LEGUMINOSAS.includes(f.properties.g) ? 0.9 : 0.75 }),
+        onEachFeature: (f, capa) => capa.bindTooltip(esc(nombreGrupo(f.properties.g)), { sticky: true })
+      }).addTo(cm.parcelas);
+    }).catch(() => { delete cm.teselas[k]; aviso2("El SIGPAC no ha respondido para esta zona. Prueba a moverte un poco."); });
+  }
+}
+function aviso2(t) { const p = $("#cultivos-pista"); p.textContent = t; p.hidden = false; }
+
+async function pintarGanan() {
+  if (cm.ganan) { cm.ganan.remove(); cm.ganan = null; }
+  if (!cm.verGanan) return;
+  try {
+    const r = await fetch(api("/zonas"));
+    if (r.status === 202) { const e = await r.json(); aviso2(`Calculando dónde más ganaría cada legumbre: ${e.hechos} de ${e.total} zonas…`); setTimeout(pintarGanan, 4000); return; }
+    const z = await r.json();
+    cm.ganan = L.layerGroup(z.puntos.filter((p) => cm.filtro === "todas" || p.mejor === cm.filtro).map((p) =>
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="ganan" style="background:${COLOR_LEG[p.mejor] || "#888"}">${INICIAL_LEG[p.mejor] || "?"}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+        .bindTooltip(`<b>${esc(p.nombre)}</b><br>La que más ganaría: ${esc(nombre(p.mejor))}<br>${p.ranking.slice(1, 3).map((x, i) => `${i + 2}.ª ${esc(nombre(x.cultivo))}`).join(" · ")}`))).addTo(cm.mapa);
+  } catch { /* sin datos */ }
+}
+
+// ---------- 6. informe de una página para el técnico ----------
+function siluetaSVG(geo) {
+  if (geo?.type === "FeatureCollection") geo = geo.features?.[0];
+  if (geo?.type === "Feature") geo = geo.geometry;
+  if (!geo?.coordinates) return "";
+  const anillos = (geo.type === "Polygon" ? [geo.coordinates] : geo.coordinates).map((p) => p[0]);
+  const todos = anillos.flat(), xs = todos.map((p) => p[0]), ys = todos.map((p) => p[1]);
+  const k = Math.cos(((Math.min(...ys) + Math.max(...ys)) / 2) * Math.PI / 180);
+  const w = (Math.max(...xs) - Math.min(...xs)) * k || 1e-6, h = Math.max(...ys) - Math.min(...ys) || 1e-6, s = 150 / Math.max(w, h);
+  const d = anillos.map((r) => "M" + r.map(([x, y]) => `${(10 + (x - Math.min(...xs)) * k * s).toFixed(1)},${(10 + (Math.max(...ys) - y) * s).toFixed(1)}`).join("L") + "Z").join("");
+  return `<svg viewBox="0 0 170 170" class="informe__silueta"><path d="${d}"/></svg>`;
+}
+
+function construirInforme() {
+  const d = estado.datos, p = activa();
+  if (!d || !p) return;
+  const orden = ordenar(d), top = orden[0], actual = d.rotacion_actual.valor_eur_ha_3c;
+  const hoy = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+  const c = d.clima, cl = (c?.lluvia_primavera_mm || []).filter((v) => v !== null);
+  const ult = cl.slice(-15), seca = c?.umbral_primavera_seca_mm ?? 120;
+  const s = d.suelo || {};
+  $("#informe").innerHTML = `
+    <header class="informe__cabeza"><div><strong>${esc(CFG.NOMBRE_APP)}</strong> · Informe de rotación con legumbre</div><span>${esc(hoy)}</span></header>
+    <section class="informe__parcela">
+      ${siluetaSVG(p.geometria)}
+      <div><h1>${esc(p.lugar || "Parcela")}</h1>
+        <p>Referencia SIGPAC <b>${esc(refTexto(p.referencia))}</b></p>
+        <p>${num(p.superficie_ha)} ha · ${p.regadio ? "Regadío" : "Secano"} · ${esc(p.uso_texto || p.uso_sigpac || "")}</p>
+        <p>Sembrado en las últimas campañas: ${esc(d.rotacion_actual.cultivos.map(nombre).join(", "))}</p></div>
+    </section>
+    ${top ? `<section class="informe__reco">
+      <p class="informe__etiqueta">Recomendación</p>
+      <h2>${valor(top, d) > actual ? `Meter ${esc(nombre(top.cultivo).toLowerCase())} en la rotación` : "Seguir con la rotación actual"}</h2>
+      <p>Plan: ${top.rotacion.map((x, i) => `${esc(nombre(x))} (${CFG.CAMPANA_INICIAL + i}-${String(CFG.CAMPANA_INICIAL + i + 1).slice(2)})`).join(" → ")}</p>
+      <div class="informe__cifras"><div><b>${valor(top, d) - actual >= 0 ? "+" : "−"}${eur(Math.abs(valor(top, d) - actual))}</b>por ha en 3 campañas frente a lo actual</div><div><b>${top.anios_buenos_15} de 15</b>años recientes que habría salido bien</div><div><b>${top.credito_n_kg_ha} kg/ha</b>de nitrógeno para el cereal siguiente</div></div>
+    </section>` : ""}
+    <section><p class="informe__etiqueta">Comparativa de legumbres (abono a ${num(precioN(d), 2)} €/kg N)</p>
+      <table class="informe__tabla"><thead><tr><th>Puesto</th><th>Legumbre</th><th>€/ha en 3 campañas</th><th>Frente a lo actual</th><th>Años buenos (15)</th><th>N que deja</th></tr></thead><tbody>
+      ${orden.map((l) => `<tr><td>${l.puesto}.º</td><td>${esc(nombre(l.cultivo))}</td><td>${eur(valor(l, d))}</td><td>${valor(l, d) - actual >= 0 ? "+" : "−"}${eur(Math.abs(valor(l, d) - actual))}</td><td>${l.anios_buenos_15}</td><td>${l.credito_n_kg_ha} kg</td></tr>`).join("")}
+      <tr class="informe__actual"><td>—</td><td>Rotación actual</td><td>${eur(actual)}</td><td>—</td><td>—</td><td>—</td></tr>
+      ${(d.descartadas || []).map((x) => `<tr class="informe__desc"><td>—</td><td>${esc(x.nombre)}</td><td colspan="4">No apta: ${esc(x.motivo)}</td></tr>`).join("")}
+      </tbody></table></section>
+    ${top ? `<section class="informe__dos">
+      <div><p class="informe__etiqueta">Por qué ${esc(nombre(top.cultivo).toLowerCase())}</p><ul>${top.motivos.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>
+      <div><p class="informe__etiqueta">A revisar con el técnico</p><ul><li><b>Riesgo:</b> ${esc(top.riesgo_principal)}</li><li><b>Consultar:</b> ${esc(top.revisar_con_tecnico)}</li>${top.datos_que_faltan.map((m) => `<li><b>Falta:</b> ${esc(m)}</li>`).join("")}</ul></div>
+    </section>` : ""}
+    <section class="informe__dos">
+      <div><p class="informe__etiqueta">Clima de la zona (NASA)</p><ul>
+        <li>Primaveras secas (menos de ${seca} mm) en los últimos 15 años: ${ult.filter((v) => v < seca).length} de ${ult.length}</li>
+        <li>Lluvia media de marzo a mayo: ${num(ult.reduce((a, v) => a + v, 0) / (ult.length || 1), 0)} mm (últimos 15 años)</li>
+        ${c?.fuente ? `<li>Fuente: ${esc(c.fuente)}</li>` : ""}</ul></div>
+      <div><p class="informe__etiqueta">Suelo (0-30 cm)</p><ul>
+        ${s.ph != null ? `<li>pH ${num(s.ph)}${s.calizo ? ", calizo" : ""}</li>` : ""}
+        ${s.textura ? `<li>Textura ${esc(s.textura)} (arcilla ${num(s.arcilla_pct, 0)} %, arena ${num(s.arena_pct, 0)} %)</li>` : ""}
+        ${s.carbono_organico_g_kg != null ? `<li>Carbono orgánico ${num(s.carbono_organico_g_kg)} g/kg</li>` : ""}
+        ${s.fuente ? `<li>Fuente: ${esc(s.fuente)}</li>` : ""}</ul></div>
+    </section>
+    <footer class="informe__pie">Herramienta de apoyo a la decisión: no sustituye el criterio del agricultor ni del técnico. Clima de la comarca (unos 50 km); suelo modelado a 250 m. Fósforo y potasio requieren análisis de tierra.</footer>`;
+}
+
+function imprimirInforme() {
+  construirInforme();
+  document.body.classList.add("modo-informe");
+  const fin = () => { document.body.classList.remove("modo-informe"); window.removeEventListener("afterprint", fin); };
+  window.addEventListener("afterprint", fin);
+  setTimeout(() => window.print(), 50);
+}
+
+
+// ---------- pestañas del resultado ----------
+function cambiarPestana(id) {
+  ["reco", "sim", "san"].forEach((k) => {
+    const sel = k === id;
+    $(`#tab-${k}`).setAttribute("aria-selected", sel);
+    $(`#panel-${k}`).hidden = !sel;
+  });
+  if (id === "san" && !estado.riesgoPintado && estado.datos) { estado.riesgoPintado = true; pintarRiesgo(estado.datos); }
+  if (id === "san" && rg.mapa) setTimeout(() => rg.mapa.invalidateSize(), 50);
+  if (id === "reco" && cm.mapa) setTimeout(() => cm.mapa.invalidateSize(), 50);
+  $(".pestanas-res").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
+}
+
+// ---------- enfermedades ----------
+// Fuentes: ITACyL, fichas de plagas y enfermedades de leguminosas (rabia LE-E-02, 2024) y alerta
+// fitosanitaria de la Junta de CyL (rabia y mildiu); Vida Rural (2008) sobre bacteriosis del guisante.
+const ENFERMEDADES = {
+  rabia: { nombre: "Rabia (ascoquitosis)", que: "Hongo que mancha hojas, tallos y vainas; puede secar la planta.",
+    tiempo: "Humedad alta (más del 85 %) con temperaturas suaves, de 15 a 25 °C: primaveras lluviosas.", serie: "humeda",
+    cultivos: ["garbanzo", "guisante", "lenteja", "veza_avena", "yeros"] },
+  mildiu: { nombre: "Mildiu", que: "Hongo que amarillea las hojas y deja una pelusilla gris por debajo.",
+    tiempo: "Fresco (12-20 °C) y humedad persistente: primaveras lluviosas.", serie: "humeda",
+    cultivos: ["guisante", "lenteja", "veza_avena", "yeros"] },
+  bacteriosis: { nombre: "Bacteriosis del guisante", que: "Bacterias que entran por las heridas de la planta y la ennegrecen.",
+    tiempo: "Heladas, granizo o viento fuerte que dañan la planta.", serie: "heladas",
+    cultivos: ["guisante"] }
+};
+const PREVENIR = ["No volver a sembrar legumbre en la misma parcela hasta pasados al menos 3 años", "Semilla certificada, nunca de una parcela que tuvo la enfermedad", "Vigilar las parcelas en primavera y avisar al técnico al ver manchas"];
+
+function pintarSanidad(d) {
+  const c = d.clima || {};
+  const ult = (v) => (v || []).filter((x) => x !== null && x !== undefined).slice(-15);
+  const humeda = c.umbral_primavera_humeda_mm ?? 180;
+  const lluvia = ult(c.lluvia_primavera_mm), hel = ult(c.heladas_tardias);
+  const conteo = {
+    humeda: { n: lluvia.filter((v) => v > humeda).length, de: lluvia.length, txt: `primaveras con más de ${humeda} mm` },
+    heladas: { n: hel.filter((v) => v > 16).length, de: hel.length, txt: "años con más de 16 heladas en marzo y abril" }
+  };
+  const legs = ordenar(d).map((l) => l.cultivo);
+  const rot = leerRotacion().rotacion;
+  const repetida = rot.map((cultivo, i) => ({ cultivo, i })).filter((x) => LEGUMINOSAS.includes(x.cultivo));
+  const aviso = repetida.length
+    ? `<div class="san-aviso">${ico("i-mal")}<p><b>Ojo: sembraste ${esc(nombre(repetida[repetida.length - 1].cultivo).toLowerCase())} en ${CFG.CAMPANA_INICIAL - 3 + repetida[repetida.length - 1].i}-${String(CFG.CAMPANA_INICIAL - 2 + repetida[repetida.length - 1].i).slice(2)}.</b> Las enfermedades de las legumbres aguantan años en el suelo y en los restos: en esta parcela, espera hasta ${CFG.CAMPANA_INICIAL - 3 + repetida[repetida.length - 1].i + 4}-${String(CFG.CAMPANA_INICIAL - 2 + repetida[repetida.length - 1].i + 4).slice(2)} para volver a meter una legumbre.</p></div>`
+    : `<div class="san-aviso san-aviso--ok">${ico("i-ok")}<p><b>Tu parcela lleva al menos 3 campañas sin legumbre.</b> Es el momento bueno para meter una: las enfermedades de las legumbres no tienen dónde quedarse.</p></div>`;
+  $("#sanidad").innerHTML = `${aviso}
+    <div class="san-lista">${Object.values(ENFERMEDADES).filter((e) => e.cultivos.some((x) => legs.includes(x))).map((e) => {
+      const k = conteo[e.serie], frac = k.de ? k.n / k.de : 0;
+      const nivel = frac >= 0.4 ? "alto" : frac >= 0.2 ? "medio" : "bajo";
+      return `<article class="san-tarjeta san-tarjeta--${nivel}">
+        <header><h3>${esc(e.nombre)}</h3><span class="san-riesgo">${nivel === "alto" ? "Riesgo alto" : nivel === "medio" ? "Riesgo medio" : "Riesgo bajo"}</span></header>
+        <p>${esc(e.que)}</p>
+        <div class="san-dato"><strong>${k.n} de ${k.de}</strong><span>${esc(k.txt)} en tu zona en los últimos 15 años</span></div>
+        <p class="san-tiempo"><b>La favorece:</b> ${esc(e.tiempo)}</p>
+        <div class="san-afecta">${e.cultivos.filter((x) => legs.includes(x)).map((x) => `<span><i style="background:${COLOR_LEG[x]}"></i>${esc(nombre(x))}</span>`).join("")}</div>
+      </article>`;
+    }).join("")}</div>
+    <div class="san-prevenir"><h3>Cómo prevenirlas</h3><ul>${PREVENIR.map((p) => `<li>${ico("i-ok")}${esc(p)}</li>`).join("")}</ul></div>
+    <p class="san-fuente">Fuentes: <a href="https://plagas.itacyl.es/leguminosas-de-grano" target="_blank" rel="noopener">ITACyL, fichas de enfermedades de leguminosas</a> · Junta de Castilla y León, avisos fitosanitarios.</p>`;
+}
+
+// ---------- lo que gana el cereal de después ----------
+// Vida Rural (MAPA, 2007): en Castilla y León y Navarra, meter guisante en la rotación subió
+// entre un 15 y un 25 % el cereal siguiente y cerca de un 10 % el de dos campañas después.
+function pintarCerealDespues(d) {
+  const orden = ordenar(d), top = orden[0], h = d.historico;
+  const trigo = (h?.cereales?.trigo || []).filter((v) => v !== null);
+  const margenTrigo = trigo.length ? trigo.reduce((a, b) => a + b, 0) / trigo.length : null;
+  $("#cereal-despues").innerHTML = `
+    <div class="cereal-pasos">
+      <div class="cereal-paso cereal-paso--leg" style="--c:${COLOR_LEG[top?.cultivo] || "var(--veza)"}"><small>Año 1</small><strong>${esc(nombre(top?.cultivo || "lenteja"))}</strong><span>Fija nitrógeno del aire en sus raíces</span></div>
+      <div class="cereal-flecha">→</div>
+      <div class="cereal-paso"><small>Año 2</small><strong>${esc(nombre(top?.rotacion?.[1] || "trigo"))}</strong><span class="cereal-sube">+15 a 25 % de cosecha</span><span>y ${top?.credito_n_kg_ha ?? 30} kg de nitrógeno que no compras</span></div>
+      <div class="cereal-flecha">→</div>
+      <div class="cereal-paso"><small>Año 3</small><strong>${esc(nombre(top?.rotacion?.[2] || "cebada"))}</strong><span class="cereal-sube">cerca de +10 %</span><span>todavía nota la legumbre</span></div>
+    </div>
+    <div class="cereal-por-que">
+      <div>${ico("i-suelo")}<p><b>Corta las enfermedades del cereal.</b> Las del cuello y la raíz del trigo y la cebada necesitan cereal año tras año; un año sin cereal las frena.</p></div>
+      <div>${ico("i-brote")}<p><b>Frena plagas y malas hierbas del cereal,</b> como el zabro, que viven de un cereal detrás de otro.</p></div>
+      <div>${ico("i-gota")}<p><b>Mejora la tierra.</b> Los restos de la legumbre alimentan la vida del suelo y la materia orgánica hasta dos campañas después.</p></div>
+    </div>
+    <p class="cereal-nota">Nuestro cálculo de euros solo cuenta el nitrógeno que deja la legumbre, no esta subida de cosecha. Así que <b>la recomendación se queda corta</b>: la ganancia real del cereal suele ser mayor.</p>
+    <p class="san-fuente">Fuentes: Vida Rural (Ministerio de Agricultura), ensayos de rotación con guisante en Castilla y León y Navarra; ITACyL.</p>`;
+}
+
+
+// ---------- riesgo de enfermedades ahora (NASA POWER, últimas 2 semanas) ----------
+const rg = { mapa: null, capa: null, circulo: null, radio: 50, filtro: "todas", datos: null };
+const NIVEL_COLOR = { alto: "#b83a2c", medio: "#d99a1e", bajo: "#4f8a3e" };
+const NIVEL_TXT = { alto: "Riesgo alto", medio: "Riesgo medio", bajo: "Riesgo bajo" };
+const ORDEN_NIVEL = { alto: 2, medio: 1, bajo: 0 };
+const distKm = (a, b) => { const R = 6371, dLa = (b.lat - a.lat) * Math.PI / 180, dLo = (b.lon - a.lon) * Math.PI / 180; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+
+async function pintarRiesgo(d) {
+  const caja = $("#riesgo-ahora");
+  if (!CFG.API_URL || !estado.parcela?.centro) { $("#bloque-riesgo").hidden = true; return; }
+  $("#bloque-riesgo").hidden = false;
+  try {
+    const r = await fetch(api("/riesgo/zonas"));
+    if (r.status === 202) {
+      const e = await r.json();
+      caja.innerHTML = `<div class="zonas-cargando"><div class="zonas-cargando__barra"><i style="width:${(e.hechos / (e.total || 1)) * 100}%"></i></div><p>Descargando el tiempo de las últimas semanas de NASA en ${e.total} zonas: ${e.hechos} de ${e.total}. Se hace una vez al día.</p></div>`;
+      setTimeout(() => pintarRiesgo(d), 4000);
+      return;
+    }
+    if (!r.ok) throw new Error();
+    rg.datos = await r.json();
+  } catch { caja.innerHTML = `<div class="sim-vacio">No se ha podido descargar el tiempo de NASA ahora mismo. Vuelve a intentarlo en un rato.</div>`; return; }
+  const E = rg.datos.enfermedades;
+  caja.innerHTML = `
+    <div class="riesgo-barra">
+      <div class="cultivos-filtros" role="radiogroup" aria-label="Qué enfermedades ver">
+        ${[["todas", "Todas"], ["legumbre", "De las legumbres"], ["cereal", "De los cereales"], ...Object.entries(E).map(([k, v]) => [k, v.nombre])].map(([k, t]) => `<button type="button" role="radio" data-f="${k}" aria-checked="${k === rg.filtro}">${esc(t)}</button>`).join("")}
+      </div>
+      <div class="riesgo-radio" role="radiogroup" aria-label="Distancia a tu finca">A ${[25, 50, 100].map((k) => `<button type="button" role="radio" data-r="${k}" aria-checked="${k === rg.radio}">${k} km</button>`).join("")} de tu finca</div>
+    </div>
+    <div class="riesgo-marco">
+      <div class="riesgo-mapa-caja"><div id="mapa-riesgo" class="mapa mapa--riesgo"></div>
+        <div class="riesgo-leyenda">${["alto", "medio", "bajo"].map((n) => `<span><i style="background:${NIVEL_COLOR[n]}"></i>${NIVEL_TXT[n]}</span>`).join("")}</div></div>
+      <aside class="riesgo-lado" id="riesgo-lado"></aside>
+    </div>
+    <p class="cultivos-fuente">Tiempo de NASA POWER hasta el ${new Date(rg.datos.puntos[0]?.hasta || Date.now()).toLocaleDateString("es-ES", { day: "numeric", month: "long" })} (los satélites van unos días por detrás). Los satélites no ven las plagas: miden el tiempo que las hace aparecer. Para los avisos oficiales de plagas detectadas en el campo, consulta el <a href="https://plagas.itacyl.es" target="_blank" rel="noopener">Observatorio de Plagas del ITACyL</a>.</p>`;
+  caja.querySelectorAll(".cultivos-filtros button").forEach((b) => (b.onclick = () => { rg.filtro = b.dataset.f; caja.querySelectorAll(".cultivos-filtros button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
+  caja.querySelectorAll(".riesgo-radio button").forEach((b) => (b.onclick = () => { rg.radio = Number(b.dataset.r); caja.querySelectorAll(".riesgo-radio button").forEach((x) => x.setAttribute("aria-checked", x === b)); dibujarRiesgo(d); }));
+  if (rg.mapa) { rg.mapa.remove(); rg.mapa = null; }
+  rg.mapa = L.map("mapa-riesgo", { scrollWheelZoom: false }).fitBounds([[40.08, -7.08], [43.24, -1.77]]);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "base-gris", attribution: "© OpenStreetMap" }).addTo(rg.mapa);
+  if (geoCyl) L.geoJSON(geoCyl, { style: { color: "#9aa38f", weight: 1, fillOpacity: 0 }, interactive: false }).addTo(rg.mapa);
+  const c = estado.parcela.centro;
+  L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "chincheta", html: `<span style="color:#172219">${ico("i-pin")}</span>`, iconSize: [36, 36], iconAnchor: [18, 34] }) }).addTo(rg.mapa).bindTooltip("Tu finca");
+  dibujarRiesgo(d);
+  setTimeout(() => rg.mapa.invalidateSize(), 50);
+}
+
+const claveVisible = (k) => rg.filtro === "todas" || rg.filtro === k || rg.datos.enfermedades[k].grupo === rg.filtro;
+function nivelPunto(p) {
+  const ks = Object.keys(p.enfermedades).filter(claveVisible);
+  return ks.reduce((m, k) => (ORDEN_NIVEL[p.enfermedades[k].nivel] > ORDEN_NIVEL[m] ? p.enfermedades[k].nivel : m), "bajo");
+}
+
+function dibujarRiesgo(d) {
+  const c = estado.parcela.centro, E = rg.datos.enfermedades;
+  if (rg.capa) rg.capa.remove();
+  if (rg.circulo) rg.circulo.remove();
+  rg.circulo = L.circle([c.lat, c.lon], { radius: rg.radio * 1000, color: "#172219", weight: 1.5, dashArray: "6 6", fillOpacity: 0.04 }).addTo(rg.mapa);
+  rg.capa = L.layerGroup(rg.datos.puntos.map((p) => {
+    const n = nivelPunto(p);
+    const dentro = distKm(c, p) <= rg.radio;
+    const lista = Object.entries(p.enfermedades).filter(([k]) => claveVisible(k)).map(([k, v]) => `<span class="tip-fila"><i style="background:${NIVEL_COLOR[v.nivel]}"></i>${esc(E[k].nombre)}<b>${v.dias ?? "—"} días</b></span>`).join("");
+    return L.circleMarker([p.lat, p.lon], { radius: dentro ? 11 : 8, color: "#fff", weight: 2, fillColor: NIVEL_COLOR[n], fillOpacity: dentro ? 0.95 : 0.55 })
+      .bindTooltip(`<b>${esc(p.nombre)}</b> · ${Math.round(distKm(c, p))} km<br>Días con tiempo favorable en 2 semanas:<br>${lista}`, { className: "tip-cultivos" });
+  })).addTo(rg.mapa);
+  rg.mapa.fitBounds(rg.circulo.getBounds(), { padding: [20, 20], maxZoom: 9 });
+
+  // Resumen dentro del radio: peor nivel de cada enfermedad
+  const cerca = rg.datos.puntos.filter((p) => distKm(c, p) <= rg.radio);
+  const base = cerca.length ? cerca : [rg.datos.puntos.reduce((a, b) => (distKm(c, b) < distKm(c, a) ? b : a))];
+  const resumen = Object.keys(E).filter(claveVisible).map((k) => {
+    const peor = base.reduce((a, p) => (!a || ORDEN_NIVEL[p.enfermedades[k].nivel] > ORDEN_NIVEL[a.enfermedades[k].nivel] || (p.enfermedades[k].nivel === a.enfermedades[k].nivel && (p.enfermedades[k].dias ?? 0) > (a.enfermedades[k].dias ?? 0)) ? p : a), null);
+    return { k, ...peor.enfermedades[k], donde: peor.nombre };
+  }).sort((a, b) => ORDEN_NIVEL[b.nivel] - ORDEN_NIVEL[a.nivel]);
+  const altos = resumen.filter((x) => x.nivel === "alto");
+  const afectados = new Set(altos.flatMap((x) => E[x.k].cultivos));
+  const orden = ordenar(d);
+  const mejorLeg = orden.find((l) => !afectados.has(l.cultivo));
+  const topAfectada = orden[0] && afectados.has(orden[0].cultivo);
+  const cerealMejor = afectados.has("trigo") && !afectados.has("cebada") ? "cebada" : afectados.has("cebada") && !afectados.has("trigo") ? "trigo" : null;
+  $("#riesgo-lado").innerHTML = `
+    <p class="riesgo-lado__titulo">A ${rg.radio} km de tu finca${cerca.length ? ` (${cerca.length} ${cerca.length === 1 ? "zona" : "zonas"})` : " (zona más cercana)"}</p>
+    <ul class="riesgo-lista">${resumen.map((x) => `<li class="riesgo-item riesgo-item--${x.nivel}">
+      <span class="riesgo-item__punto"></span>
+      <span><b>${esc(E[x.k].nombre)}</b><small>Afecta a: ${E[x.k].cultivos.map((cc) => esc(nombreGrupo(cc))).join(", ")}</small></span>
+      <span class="riesgo-item__dato"><b>${x.dias ?? "—"} días</b><small>${x.normal !== null && x.normal !== undefined ? `normal: ${num(x.normal, 0)}` : ""}</small></span></li>`).join("")}</ul>
+    <div class="riesgo-consejo">${ico(altos.length ? "i-mal" : "i-ok")}<p>${altos.length
+      ? `<b>Ahora mismo, ojo con ${esc(altos.map((x) => E[x.k].nombre.toLowerCase()).join(" y "))}.</b> ${topAfectada && mejorLeg ? `Afecta a la ${esc(nombre(orden[0].cultivo).toLowerCase())}, tu primera opción: con este tiempo, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())} es la alternativa más segura.` : mejorLeg ? `Tu mejor opción, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())}, no se ve afectada.` : "Afecta a todas las legumbres que encajan en tu parcela: vigila y consulta a tu técnico."}${cerealMejor ? ` En cereal, mejor ${esc(nombreGrupo(cerealMejor).toLowerCase())}.` : ""}`
+      : `<b>No hay riesgo alto cerca de tu finca.</b> El tiempo de las dos últimas semanas no favorece estas enfermedades más de lo normal. Tu mejor opción sigue siendo la ${esc(nombre(orden[0]?.cultivo || "").toLowerCase())}.`}</p></div>`;
+}
+
+// ---------- ¿y si lo hubiera hecho antes? (rediseño) ----------
+function pintarSimulador(d) {
+  const caja = $("#simulador");
+  const h = d.historico, orden = ordenar(d);
+  const conHist = orden.filter((l) => l.historico_margen_eur_ha?.some((v) => v !== null));
+  if (!h?.anios?.length || !conHist.length) {
+    caja.innerHTML = `<div class="sim-vacio">Para simular los años pasados hace falta el clima año a año de tu parcela. Entra con una parcela real y vuelve a analizar.</div>`;
+    return;
+  }
+  if (!conHist.some((l) => l.cultivo === estado.simLeg)) estado.simLeg = conHist[0].cultivo;
+  const l = conHist.find((x) => x.cultivo === estado.simLeg);
+  const actual = d.rotacion_actual.cultivos, plan = l.rotacion, pN = precioN(d);
+  const margenDe = (c, i) => (LEGUMINOSAS.includes(c) ? (c === l.cultivo ? l.historico_margen_eur_ha[i] : null) : (h.cereales[c] || h.cereales.trigo)[i]);
+  let accP = 0, accA = 0, kgN = 0;
+  const anios = h.anios.map((a, i) => {
+    const cp = plan[i % 3], ca = actual[i % 3];
+    let mp = margenDe(cp, i); const ma = margenDe(ca, i);
+    if (mp == null || ma == null) return { a, cp, ca, falta: true, accP, accA };
+    let extra = 0, ahorro = 0;
+    if (i > 0 && LEGUMINOSAS.includes(plan[(i - 1) % 3]) && !LEGUMINOSAS.includes(cp)) { ahorro = l.credito_n_kg_ha * pN; kgN += l.credito_n_kg_ha; }
+    if (LEGUMINOSAS.includes(cp)) extra = h.pac_eur_ha_por_rotacion || 0;
+    mp += ahorro + extra;
+    accP += mp; accA += ma;
+    return { a, cp, ca, mp, ma, ahorro, extra, accP, accA, ev: LEGUMINOSAS.includes(cp) ? l.historico_eventos?.[i] || [] : h.eventos_cereal?.[i] || [] };
+  });
+  const dif = accP - accA, nom = nombre(l.cultivo).toLowerCase();
+  const legAnios = anios.filter((x) => !x.falta && LEGUMINOSAS.includes(x.cp));
+  const malos = legAnios.filter((x) => x.ev.length);
+  // Gráfica: lo que llevarías ganado de más (o de menos) año a año
+  const W = 760, H = 250, pl = 58, pr = 18, pt = 18, pb = 30, n = anios.length;
+  const serieD = anios.map((x) => (x.falta ? null : x.accP - x.accA));
+  const vs = serieD.filter((v) => v !== null).concat(0);
+  const lim = Math.max(Math.abs(Math.min(...vs)), Math.abs(Math.max(...vs)), 1) * 1.15;
+  const X = (i) => pl + (i / (n - 1)) * (W - pl - pr), Y = (v) => pt + (1 - (v + lim) / (2 * lim)) * (H - pt - pb);
+  const pts = serieD.map((v, i) => (v === null ? null : [X(i), Y(v)])).filter(Boolean);
+  const lineaD = pts.map((p) => p.map((c) => c.toFixed(1)).join(",")).join(" ");
+  const areaD = pts.length ? `${pts[0][0].toFixed(1)},${Y(0).toFixed(1)} ${lineaD} ${pts[pts.length - 1][0].toFixed(1)},${Y(0).toFixed(1)}` : "";
+  const ticks = [lim / 1.15, 0, -lim / 1.15].map((v) => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 0 ? "sim2-cero" : "sim2-rejilla"}"/><text x="${pl - 8}" y="${Y(v) + 4}" class="sim2-eje" text-anchor="end">${v > 0 ? "+" : v < 0 ? "−" : ""}${eur(Math.abs(v))}</text>`).join("");
+  caja.innerHTML = `
+    <div class="sim-elige" role="radiogroup" aria-label="Elige la legumbre">${conHist.map((x) => `<button type="button" role="radio" data-c="${esc(x.cultivo)}" aria-checked="${x.cultivo === l.cultivo}"><i style="background:${COLOR_LEG[x.cultivo] || "#888"}"></i>${esc(nombre(x.cultivo))}</button>`).join("")}</div>
+    <div class="sim2-titular ${dif >= 0 ? "positivo" : "negativo"}">
+      <p>Si en ${h.anios[0]} hubieras empezado a meter ${esc(nom)} cada tres años, hoy tendrías</p>
+      <strong>${dif >= 0 ? "" : "−"}${eur(Math.abs(dif))} ${dif >= 0 ? "más" : "menos"}</strong>
+      <p>por hectárea que sembrando lo de siempre.</p>
+    </div>
+    <div class="sim2-cuerpo">
+      <figure class="sim2-grafica">
+        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea</figcaption>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventaja acumulada con ${esc(nom)} frente a lo de siempre">
+          <defs><clipPath id="sim-arriba"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="sim-abajo"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
+          ${ticks}
+          <polygon points="${areaD}" class="sim2-hueco sube" clip-path="url(#sim-arriba)"/>
+          <polygon points="${areaD}" class="sim2-hueco baja" clip-path="url(#sim-abajo)"/>
+          <polyline points="${lineaD}" class="sim2-linea" style="stroke:var(--tinta)"/>
+          ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" class="sim2-punto"/>`).join("")}
+          ${anios.map((x, i) => (i % 2 === 0 || i === n - 1 ? `<text x="${X(i)}" y="${H - 8}" class="sim2-eje" text-anchor="middle">${x.a}</text>` : "")).join("")}
+          <text x="${W - pr}" y="${pt + 10}" class="sim2-etq" text-anchor="end" style="fill:var(--veza)">Por encima: ganas más con ${esc(nom)}</text>
+          <text x="${W - pr}" y="${H - pb - 6}" class="sim2-etq" text-anchor="end" style="fill:var(--amapola)">Por debajo: ganas menos</text>
+        </svg>
+      </figure>
+      <div class="sim2-datos">
+        <div><strong>${num(kgN, 0)} kg</strong><span>de abono nitrogenado que no habrías comprado (${eur(kgN * pN)}/ha)</span></div>
+        <div><strong>${legAnios.length - malos.length} de ${legAnios.length}</strong><span>años de ${esc(nom)} que salieron bien</span></div>
+        <div><strong>${legAnios.length * 1}</strong><span>veces que habrías cobrado la ayuda de la PAC por rotar</span></div>
+      </div>
+    </div>
+    <p class="sim2-sub">Campaña a campaña · toca un año para ver qué pasó</p>
+    <div class="sim2-tira">${anios.map((x) => {
+      if (x.falta) return `<div class="sim2-anio sim2-anio--vacio"><small>${x.a}</small><span>sin dato</span></div>`;
+      const dd = x.mp - x.ma, leg = LEGUMINOSAS.includes(x.cp);
+      const t = `${x.a}: con tu plan, ${nombreGrupo(x.cp).toLowerCase()} → ${eur(x.mp)}${x.ahorro ? ` (incluye ${eur(x.ahorro)} de abono ahorrado)` : ""}${x.extra ? ` (incluye ${eur(x.extra)} de PAC)` : ""}. Lo de siempre, ${nombreGrupo(x.ca).toLowerCase()} → ${eur(x.ma)}.${x.ev.length ? ` Ese año: ${x.ev.join(", ").toLowerCase()}.` : ""}`;
+      return `<button type="button" class="sim2-anio ${leg ? "es-leg" : ""}" style="${leg ? `--c:${COLOR_LEG[x.cp]}` : ""}" data-globo="${esc(t)}" aria-label="${esc(t)}">
+        <small>${x.a}</small><b>${esc(leg ? nombre(x.cp) : nombreGrupo(x.cp))}</b>
+        <span class="${dd >= 0 ? "positivo" : "negativo"}">${dd >= 0 ? "+" : "−"}${eur(Math.abs(dd))}</span>
+        ${x.ev.length ? `<em title="${esc(x.ev.join(", "))}">${ico("i-mal")}</em>` : ""}</button>`;
+    }).join("")}</div>
+    <p class="sim-explica">Tu plan: ${esc(plan.map(nombre).join(" → "))}, y vuelta a empezar. Lo de siempre: ${esc(actual.map(nombre).join(" → "))}. Cada año usamos el clima real que hubo en tu zona (NASA). Los euros de los cereales que van detrás de la legumbre incluyen el abono que te ahorras.</p>`;
+  caja.querySelectorAll(".sim-elige button").forEach((b) => (b.onclick = () => { estado.simLeg = b.dataset.c; pintarSimulador(d); }));
+}
+
 // ---------- globos de ayuda ----------
 function iniciarAyudas() {
   const globo = document.createElement("div");
@@ -918,6 +1429,7 @@ document.addEventListener("DOMContentLoaded", () => {
   iniciarCampanas(); iniciarAyudas();
   $("#form-entrar").addEventListener("submit", entrar);
   $("#form-calle").addEventListener("submit", buscarCalle);
+  ["reco", "sim", "san"].forEach((k) => $(`#tab-${k}`).addEventListener("click", () => cambiarPestana(k)));
   $("#tab-sigpac").addEventListener("click", () => cambiarModo("sigpac"));
   $("#tab-calle").addEventListener("click", () => cambiarModo("calle"));
   $("#formulario").addEventListener("submit", analizar);
@@ -928,7 +1440,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("#btn-salir").addEventListener("click", salir);
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-ir]"); if (b) irA(b.dataset.ir); });
-  $("#boton-imprimir").addEventListener("click", () => window.print());
+  $("#boton-imprimir").addEventListener("click", imprimirInforme);
   estado.parcela = leerParcela();
   window.addEventListener("hashchange", enrutar);
   enrutar();
