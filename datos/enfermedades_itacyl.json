@@ -1,0 +1,411 @@
+{
+ "_nota": "Catálogo de enfermedades para el filtro de rotación por vecindad. Fuente: fichas de Sanidad Vegetal de ITACyL (Observatorio de Plagas). Actualizado el 2026-11-14: las fichas en PDF se leyeron del propio PDF (roya amarilla, roya negra, septoria, rincosporiosis, helmintosporiosis, mancha oval, rizoctonia, ascochyta, mildiu de leguminosas y las de girasol); el resto se leyó de la página web con un resumen automático, a revisar. 'ventana_anios' es el número de años que da la ficha (rotación o persistencia; si da un rango, el extremo bajo). Si la ficha no da años, 'ventana_sin_dato': true y se mira solo la campaña anterior: esa enfermedad no basta por sí sola para decir 'evitar'. 'max_nivel': precaucion = la ficha dice que la rotación no es eficaz para esa enfermedad. Excluidas a propósito: virus del enanismo del trigo (lo transmiten insectos; la ficha dice que no va por semilla, inoculación ni suelo, así que no depende de la rotación), botrytis del girasol (la ficha web no habla de rotación) y, por no poder extraer el texto del PDF, oídio de leguminosas y chancro del tallo del girasol (pendientes).",
+ "fuente_base": "https://plagas.itacyl.es",
+ "enfermedades": [
+  {
+   "id": "pie_negro_cereal",
+   "nombre": "Pie negro del cereal (Gaeumannomyces)",
+   "hospedantes": [
+    "trigo",
+    "cebada",
+    "avena",
+    "centeno"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 2,
+   "persistencia_max": "hasta 2 años en restos de cultivo",
+   "clima": "15-20 °C y 50-80 % de humedad; otoños cálidos con rocío",
+   "fuente": "https://plagas.itacyl.es/pie-negro_cereal",
+   "inmunes": [
+    "girasol",
+    "colza",
+    "patata"
+   ]
+  },
+  {
+   "id": "roya_parda",
+   "nombre": "Roya parda",
+   "hospedantes": [
+    "trigo",
+    "cebada"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 1,
+   "persistencia_max": "rastrojos y hospedadores alternativos; el viento la lleva a cientos de km",
+   "clima": "15-22 °C y humedad del 100 %",
+   "fuente": "https://plagas.itacyl.es/roya-parda",
+   "max_nivel": "precaucion",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "roya_amarilla",
+   "nombre": "Roya amarilla (Puccinia striiformis)",
+   "hospedantes": [
+    "trigo",
+    "cereal_otro"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 1,
+   "persistencia_max": "restos de cosecha y huéspedes adventicios en invierno; el viento la lleva a muy largas distancias",
+   "clima": "2-22 °C (óptimo 10-15 °C) y humedad en hojas; inviernos suaves y primaveras frescas y húmedas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770689/CE-E-01_ROYA+AMARILLA+EN+TRIGO_2026-W.pdf",
+   "max_nivel": "precaucion",
+   "nota": "La ficha dice que las medidas culturales (restos, rotación) no son suficientemente eficientes; recomienda variedades resistentes.",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "roya_negra_cereal",
+   "nombre": "Roya negra o del tallo (Puccinia graminis)",
+   "hospedantes": [
+    "trigo",
+    "cebada",
+    "avena",
+    "centeno",
+    "cereal_otro"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 1,
+   "persistencia_max": "hospedante secundario (Berberis); el viento y la maquinaria la dispersan",
+   "clima": "15-25 °C y agua en hojas 6-8 horas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3128420/CE-E-08+ROYA+NEGRA+O+DEL+TALLO-2020+W.pdf",
+   "max_nivel": "precaucion",
+   "nota": "Infrecuente en Castilla y León; la ficha dice que rotación y gestión de restos no son suficientemente eficientes.",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "oidio_cereal",
+   "nombre": "Oídio del cereal",
+   "hospedantes": [
+    "trigo",
+    "cebada",
+    "avena",
+    "centeno"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 1,
+   "persistencia_max": "rastrojos y gramíneas espontáneas",
+   "clima": "15-22 °C y humedad cercana al 100 %",
+   "fuente": "https://plagas.itacyl.es/oidio-en-cereal",
+   "max_nivel": "precaucion",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "fusariosis_espiga",
+   "nombre": "Fusariosis de la espiga",
+   "hospedantes": [
+    "trigo",
+    "cebada",
+    "avena",
+    "centeno"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 1,
+   "persistencia_max": "suelo y rastrojos",
+   "clima": "lluvia persistente y humedad alta en floración",
+   "fuente": "https://plagas.itacyl.es/fusariosis",
+   "max_nivel": "precaucion",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "septoria_trigo",
+   "nombre": "Septoria del trigo (Zymoseptoria, Parastagonospora)",
+   "hospedantes": [
+    "trigo"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 1,
+   "persistencia_max": "restos de cosecha y ricios; también semilla de parcelas afectadas",
+   "clima": "más de 7 °C (óptimo 18-25 °C) y humedad relativa 90-100 %",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770689/CE-E-03_SEPTORIA+EN+TRIGO_2026-W.pdf",
+   "nota": "Ficha: rotación con cultivos no huésped (sin años).",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "rincosporiosis_cebada",
+   "nombre": "Rincosporiosis de la cebada (Rhynchosporium)",
+   "hospedantes": [
+    "cebada",
+    "centeno",
+    "cereal_otro"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 1,
+   "persistencia_max": "restos de cosecha, ricios y gramíneas espontáneas entre campañas; también semilla",
+   "clima": "6-24 °C y lluvias; más de 25-30 °C y tiempo seco la frenan",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770689/CE-E-04_RINCOSPORIOSIS+EN+CEBADA_2026-W.pdf",
+   "nota": "Ficha: rotación con cultivos no huésped (sin años). Muy común en CyL; solo es problema al superar los umbrales de tratamiento.",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "helmintosporiosis",
+   "nombre": "Helmintosporiosis (Pyrenophora)",
+   "hospedantes": [
+    "cebada",
+    "avena"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 2,
+   "persistencia_max": "al menos 2 años en restos de cosecha contaminados; también semilla",
+   "clima": "8-33 °C (óptimo 15-25 °C) y humedad > 85 % en hojas al menos 10 horas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770689/CE-E-05_HELMINTOSPORIOSIS_2026-W.pdf",
+   "nota": "Ficha: rotación con cultivos no huésped (al menos dos años)."
+  },
+  {
+   "id": "mancha_oval",
+   "nombre": "Mancha oval u ocelar (Oculimacula)",
+   "hospedantes": [
+    "trigo",
+    "avena",
+    "cebada"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "el rastrojo infectado mantiene su capacidad infectiva hasta 3 años, incluso enterrado",
+   "clima": "5-15 °C y humedad > 85 % al menos 15 días; otoños suaves y húmedos",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3128420/CE-E-09+MANCHA+OVAL-2020-W.pdf",
+   "nota": "Ficha: rotación con cultivos no huésped (sin años); el 3 es la persistencia del rastrojo."
+  },
+  {
+   "id": "rizoctonia_cereal",
+   "nombre": "Rizoctonia (Rhizoctonia cerealis y solani)",
+   "hospedantes": [
+    "trigo",
+    "cebada",
+    "avena",
+    "centeno",
+    "cereal_otro",
+    "guisante",
+    "lenteja",
+    "garbanzo",
+    "yeros",
+    "veza",
+    "habas",
+    "leguminosa_grano"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "esclerocios viables al menos 3-4 años",
+   "clima": "28-30 °C y humedad del 90 %",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3128420/CE-E-11+RIZOCTONIA+EN+CEREAL-2020+W.pdf",
+   "nota": "Huéspedes según la ficha: cereales, leguminosas, remolacha, patata, alfalfa y hortícolas; avena y triticale menos sensibles. Rotación evitando la sucesión de cereales."
+  },
+  {
+   "id": "pie_negro_colza",
+   "nombre": "Pie negro de la colza (Leptosphaeria)",
+   "hospedantes": [
+    "colza"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "hasta 4 años en restos; separar la colza al menos 3 años",
+   "clima": "15-18 °C con lluvia, rocío y niebla",
+   "fuente": "https://plagas.itacyl.es/pie-negro1"
+  },
+  {
+   "id": "alternaria_colza",
+   "nombre": "Alternaria de la colza",
+   "hospedantes": [
+    "colza"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 2,
+   "persistencia_max": "2-3 campañas sin hospedantes tras un ataque",
+   "clima": "humedad > 70 % y > 18 °C (óptimo 20-24 °C)",
+   "fuente": "https://plagas.itacyl.es/alternaria-en-colza"
+  },
+  {
+   "id": "esclerotinia",
+   "nombre": "Esclerotinia",
+   "hospedantes": [
+    "girasol",
+    "colza",
+    "guisante"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 4,
+   "persistencia_max": "rotación de al menos 4 años con cultivos no hospedantes",
+   "clima": "10-18 °C con humedad libre; floración",
+   "fuente": "https://plagas.itacyl.es/esclerotinia-girasol"
+  },
+  {
+   "id": "mildiu_girasol",
+   "nombre": "Mildiu del girasol (Plasmopara halstedii)",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 4,
+   "persistencia_max": "años en suelo y rastrojo; rotación de 4-5 años",
+   "clima": "14-18 °C con agua libre",
+   "fuente": "https://plagas.itacyl.es/mildiu1"
+  },
+  {
+   "id": "verticilosis",
+   "nombre": "Verticilosis (Verticillium dahliae)",
+   "hospedantes": [
+    "girasol",
+    "colza",
+    "guisante",
+    "lenteja",
+    "garbanzo",
+    "yeros",
+    "veza",
+    "leguminosa_grano"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 5,
+   "persistencia_max": "hasta 15 años como microesclerocios; rotación recomendada de más de 5 años",
+   "clima": "21-27 °C con suelo algo húmedo",
+   "fuente": "https://plagas.itacyl.es/verticilosis-girasol",
+   "nota": "La ficha cita 'guisante y otras leguminosas' sin concretar cuáles."
+  },
+  {
+   "id": "septoria_girasol",
+   "nombre": "Septoria del girasol (Septoria helianthi)",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "rastrojos infectados de cultivos anteriores; rotación con no hospedantes 3 años o más",
+   "clima": "22-25 °C y lluvias abundantes, sobre todo tras la floración",
+   "fuente": "https://plagas.itacyl.es/documents/109511/1304628/GI-E-07+Septoria+en+girasol.pdf",
+   "nota": "La ficha no recomienda fungicida."
+  },
+  {
+   "id": "roya_girasol",
+   "nombre": "Roya negra del girasol (Puccinia helianthi)",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 2,
+   "persistencia_max": "rastrojos, teliosporas y girasoles espontáneos; rotación sin girasol más de un año y no sembrar junto a parcelas con girasol el año anterior",
+   "clima": "óptimo de 18 °C de noche y más de 24 °C de día con agua libre en hojas al menos 2 horas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/1304628/GI-E-08+Puccinia+helianthi-2021+W.pdf",
+   "nota": "La ficha pide no sembrar en parcelas que linden con otras que tuvieron girasol el año anterior: las esporas pasan de una parcela a otra."
+  },
+  {
+   "id": "albugo_girasol",
+   "nombre": "Falsa roya blanca del girasol (Albugo tragopogonis)",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "oosporas en restos de campañas anteriores y semilla; con antecedentes, mínimo tres años sin girasol",
+   "clima": "10-15 °C y humedad alta para infectar; 20-25 °C para avanzar",
+   "fuente": "https://plagas.itacyl.es/documents/109511/1304628/GI-E-10+Falsa+roya+blanca_Albugo-2021+W.pdf"
+  },
+  {
+   "id": "alternaria_girasol",
+   "nombre": "Alternaria del girasol",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 1,
+   "persistencia_max": "suelo, restos de cultivo, girasoles voluntarios y semilla",
+   "clima": "25-28 °C y mojado foliar durante 24 horas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/1304628/GI-E-11+Tiz%C3%B3n+o+Alternaria+en+girasol-2021+W.pdf",
+   "nota": "Ficha: rotación con cultivos no hospedantes, preferiblemente monocotiledóneas (sin años).",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "tallo_negro_girasol",
+   "nombre": "Tallo negro del girasol (Phoma macdonaldii)",
+   "hospedantes": [
+    "girasol"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 1,
+   "persistencia_max": "picnidios, peritecios y micelio en restos de plantas en el suelo; también semilla",
+   "clima": "humedad > 80 % y más de 25 °C, sobre todo tras la floración",
+   "fuente": "https://plagas.itacyl.es/documents/109511/1304628/GI-E-05+Tallo+negro+o+Phoma+en+girasol-2021+W.pdf",
+   "nota": "Ficha: rotación con no susceptibles (sin años); no aconseja fungicida.",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "ascochyta_leguminosas",
+   "nombre": "Rabia o ascoquitosis (Ascochyta)",
+   "hospedantes": [
+    "guisante",
+    "veza",
+    "garbanzo",
+    "lenteja",
+    "habas",
+    "leguminosa_grano"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 3,
+   "persistencia_max": "semilla, restos de cultivo y suelo durante varios años",
+   "clima": "humedad > 85 % y 5-30 °C (óptimo 15-25 °C)",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770782/LE-E-02+RABIA+O+ASCOQUITOSIS_2026-W.pdf",
+   "nota": "Ficha: rotación con cultivos no huésped, al menos 3 años."
+  },
+  {
+   "id": "mildiu_leguminosas",
+   "nombre": "Mildiu de leguminosas (Peronospora)",
+   "hospedantes": [
+    "guisante",
+    "veza",
+    "lenteja",
+    "garbanzo",
+    "leguminosa_grano"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 1,
+   "persistencia_max": "oosporas varios años en restos y suelo; también semilla",
+   "clima": "1-25 °C (óptimo 12-20 °C) y agua libre en hojas 3-4 horas",
+   "fuente": "https://plagas.itacyl.es/documents/109511/3770782/LE-E-03+MILDIU+EN+LEGUMINOSAS_2026-W.pdf",
+   "nota": "La ficha dice 'varios años' sin número.",
+   "ventana_sin_dato": true
+  },
+  {
+   "id": "fusariosis_leguminosas",
+   "nombre": "Fusariosis de leguminosas (Fusarium solani y oxysporum)",
+   "hospedantes": [
+    "guisante",
+    "garbanzo",
+    "lenteja",
+    "yeros",
+    "leguminosa_grano"
+   ],
+   "transmision": "suelo",
+   "ventana_anios": 4,
+   "persistencia_max": "muchos años en suelo; rotación de 4-5 años",
+   "clima": "12-35 °C (óptimo 20-25 °C) y humedad alta",
+   "fuente": "https://plagas.itacyl.es/fusariosis-en-leguminosas"
+  },
+  {
+   "id": "roya_leguminosas",
+   "nombre": "Roya de leguminosas (Uromyces)",
+   "hospedantes": [
+    "habas",
+    "guisante",
+    "lenteja",
+    "veza",
+    "leguminosa_grano"
+   ],
+   "transmision": "aire",
+   "ventana_anios": 3,
+   "persistencia_max": "esporas resistentes hasta la primavera; rotación de más de 3 años y a 500 m de campos afectados",
+   "clima": "17-23 °C y mojado foliar de 8-10 horas o más",
+   "fuente": "https://plagas.itacyl.es/roya"
+  },
+  {
+   "id": "bacteriosis_guisante",
+   "nombre": "Bacteriosis (Pseudomonas syringae)",
+   "hospedantes": [
+    "guisante",
+    "veza"
+   ],
+   "transmision": "semilla",
+   "ventana_anios": 1,
+   "persistencia_max": "semilla y restos de cultivo",
+   "clima": "12-24 °C y humedad",
+   "fuente": "https://plagas.itacyl.es/bacteriosis",
+   "ventana_sin_dato": true
+  }
+ ]
+}
