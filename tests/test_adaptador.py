@@ -237,3 +237,48 @@ def test_ndvi_desde_appeears():
     v = desde_recogida({"modis": modis})["vegetacion"]
     assert v["campanas"] == [{"campana": 2020, "media_ndvi_mayo": 0.7}]
     assert v["compuestos_nublados"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Vigilancia del vigor (NDVI frente a los años anteriores en la misma época)
+# ---------------------------------------------------------------------------
+
+from motor.adaptador import vigilancia_ndvi  # noqa: E402
+
+
+def _serie_ndvi(ultimo_valor, anios=range(2018, 2024), fecha=(4, 15)):
+    """Un compuesto por año en la misma fecha; el último año con `ultimo_valor`."""
+    pts = [(date(a, *fecha), 0.70 + 0.02 * (a % 2), False) for a in anios]
+    pts.append((date(max(anios) + 1, *fecha), ultimo_valor, False))
+    return pts
+
+
+def test_vigor_normal():
+    v = vigilancia_ndvi(_serie_ndvi(0.69), hoy=date(2024, 4, 20))
+    assert v["ultima"]["estado"] == "normal"
+    assert v["dias_desde_ultima"] == 5
+    assert v["hace_un_anio"]["fecha"] == "2023-04-15"
+
+
+def test_vigor_vigilar_y_alerta():
+    assert vigilancia_ndvi(_serie_ndvi(0.58))["ultima"]["estado"] == "vigilar"
+    assert vigilancia_ndvi(_serie_ndvi(0.40))["ultima"]["estado"] == "alerta"
+
+
+def test_vigor_sin_cultivo_y_sin_referencia():
+    pts = [(date(a, 8, 15), 0.20, False) for a in range(2018, 2025)]
+    assert vigilancia_ndvi(pts)["ultima"]["estado"] == "sin_cultivo"
+    pocos = _serie_ndvi(0.40, anios=range(2022, 2024))
+    assert vigilancia_ndvi(pocos)["ultima"]["estado"] == "sin_referencia"
+
+
+def test_vigor_sin_imagenes_nubladas():
+    pts = _serie_ndvi(0.69) + [(date(2024, 4, 30), 0.10, True)]
+    assert vigilancia_ndvi(pts)["ultima"]["fecha"] == "2024-04-15"
+    assert vigilancia_ndvi([]) is None
+
+
+def test_desde_recogida_trae_vigilancia():
+    datos = [[f.isoformat(), v] for f, v, _ in _serie_ndvi(0.40)]
+    out = desde_recogida({"modis": {"estado": "ok", "series": {"ndvi": {"datos": datos}}, "campanas": []}})
+    assert out["vigilancia"]["ultima"]["estado"] == "alerta"

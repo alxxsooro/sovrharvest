@@ -48,11 +48,11 @@ button, input, select { font: inherit; color: inherit; }
 main { max-width: 1160px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 48px; }
 
 /* Bloques */
-.bloque { padding: clamp(28px, 5vw, 56px) 0; border-bottom: 1px solid var(--linea); }
-.bloque--fino { padding-top: 32px; }
-.bloque__cabeza { max-width: 760px; margin-bottom: 26px; }
-.bloque__cabeza h1, .bloque__cabeza h2 { margin-bottom: 10px; }
-.entradilla { color: var(--tinta-2); font-size: 1.12rem; max-width: 62ch; }
+.bloque { padding: clamp(22px, 3.5vw, 40px) 0; border-bottom: 1px solid var(--linea); }
+.bloque--fino { padding-top: 24px; }
+.bloque__cabeza { max-width: 760px; margin-bottom: 18px; }
+.bloque__cabeza h1, .bloque__cabeza h2 { margin-bottom: 6px; }
+.entradilla { color: var(--tinta-2); font-size: 1.04rem; max-width: 66ch; margin: 0; }
 .paso { display: inline-flex; align-items: center; gap: 8px; color: var(--tinta-2); font-weight: 700; margin-bottom: 12px; }
 .paso span { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--cebada); color: #fff; font-family: var(--slab); font-size: 1.15rem; }
 .nota { color: var(--tinta-2); font-size: .92rem; margin-top: 12px; }
@@ -225,6 +225,8 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 48px
 .tramo--leguminosa { background: var(--veza); }
 .tramo--cereal { background: var(--trigo); color: var(--tinta); }
 .tramo--flor { background: var(--amapola); }
+.tramo--cereal.tramo--cosecha { background: #8f6514; color: #fff; }
+.tramo--leguminosa.tramo--cosecha { background: var(--cebada); color: #fff; }
 .tramo--rastrojo { background: repeating-linear-gradient(135deg, var(--rastrojo) 0 6px, #cfc8b5 6px 12px); color: var(--tinta-2); }
 .tramo--barbecho { background: repeating-linear-gradient(135deg, #e6e1d3 0 6px, #ddd6c4 6px 12px); color: var(--tinta-2); }
 .hoy { position: absolute; top: -6px; bottom: -6px; width: 3px; background: var(--tinta); border-radius: 2px; }
@@ -574,7 +576,7 @@ body.modo-intro .pie { display: none; }
 .plan-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
 .plan-leyenda .ico { width: 16px; height: 16px; color: var(--tinta-2); }
 .sw { width: 18px; height: 12px; border-radius: 4px; display: inline-block; }
-.sw--leg { background: var(--veza); } .sw--cer { background: var(--trigo); } .sw--flor { background: var(--amapola); }
+.sw--leg { background: var(--veza); } .sw--cer { background: var(--trigo); } .sw--flor { background: var(--amapola); } .sw--cos { background: linear-gradient(90deg, #8f6514 50%, var(--cebada) 50%); }
 .sw--ras { background: repeating-linear-gradient(135deg, var(--rastrojo) 0 4px, #e9e4d6 4px 8px); }
 .plan-leyenda__escala { color: var(--tinta-2); }
 .plan-leyenda__escala i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: -2px; }
@@ -706,10 +708,10 @@ button.puesto-fila:focus-visible { outline: 3px solid var(--trigo); outline-offs
 .detalle .cifras-leg > div { background: var(--campo); border-radius: 12px; padding: 10px 12px; font-size: .82rem; color: var(--tinta-2); line-height: 1.3; }
 .detalle .cifras-leg strong { display: block; font-size: 1.5rem; margin-bottom: 2px; color: var(--tinta); }
 .detalle .cifras-leg strong.positivo { color: var(--veza); } .detalle .cifras-leg strong.negativo { color: var(--amapola); }
-.detalle .ficha { grid-template-columns: 1fr; gap: 8px; }
-.detalle .ficha__item { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: start; padding: 12px 14px; }
-.detalle .ficha__item b { margin: 0; }
-.detalle .ficha__item ul { margin: 0; padding-left: 18px; }
+.detalle .ficha { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.detalle .ficha__item { display: block; padding: 10px 12px; font-size: .84rem; line-height: 1.35; }
+.detalle .ficha__item b { margin: 0 0 4px; font-size: .8rem; }
+.detalle .ficha__item ul { margin: 0; padding-left: 16px; }
 @media (max-width: 520px) { .detalle .ficha__item { grid-template-columns: 1fr; gap: 4px; } .detalle .cifras-leg { gap: 6px; } .detalle .cifras-leg > div { padding: 8px; font-size: .72rem; } .detalle .cifras-leg strong { font-size: 1.15rem; } }
 
 /* ===== Precio del abono ===== */
@@ -910,7 +912,7 @@ button.puesto-fila:focus-visible { outline: 3px solid var(--trigo); outline-offs
 
 /* ===== Riesgo ahora ===== */
 .riesgo-radio { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; color: var(--tinta-2); }
-.riesgo-marco { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.riesgo-marco { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .mapa--riesgo { height: 460px; }
 .riesgo-leyenda { position: absolute; z-index: 500; left: 12px; bottom: 26px; background: rgba(251,251,247,.95); border-radius: 12px; padding: 8px 12px; display: flex; gap: 12px; font-size: .8rem; }
 .riesgo-leyenda span { display: inline-flex; gap: 6px; align-items: center; }
@@ -1083,3 +1085,141 @@ body.sin-scroll { overflow: hidden; }
 .riesgo-cult small { font-size: .78rem; color: var(--tinta-2); text-align: right; }
 .riesgo-detalle summary { cursor: pointer; font-weight: 700; color: var(--cebada); font-size: .88rem; margin-bottom: 8px; }
 .buscador-mapa__cabeza select { color: var(--tinta); background: #fff; }
+
+/* ---------- primaveras, versión sencilla ---------- */
+.primas { --c: var(--veza); --c-osc: var(--cebada); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; }
+.primas--medio { --c: var(--trigo); --c-osc: #7a5a12; }
+.primas--mal { --c: var(--amapola); --c-osc: #7a2419; }
+.primas__hero { background: var(--c); color: #fff; border-radius: var(--r-grande); padding: 26px 28px; display: grid; align-content: center; gap: 6px; position: relative; overflow: hidden; }
+.primas__hero::after { content: ""; position: absolute; right: -60px; bottom: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255, 255, 255, .1); }
+.primas__cifra { margin: 0; display: flex; align-items: baseline; gap: 10px; }
+.primas__cifra strong { font-family: var(--slab); font-size: 5.2rem; line-height: .9; }
+.primas__cifra span { font-family: var(--slab); font-size: 2rem; opacity: .85; }
+.primas__que { margin: 0; font-size: 1.05rem; opacity: .92; }
+.primas__veredicto { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .35); font-weight: 700; font-size: 1.1rem; position: relative; z-index: 1; }
+.primas__lado { display: grid; gap: 12px; align-content: center; }
+.primas__mala { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: 18px; padding: 14px 18px; cursor: help; }
+.primas__mala .ico { width: 44px; height: 44px; padding: 10px; border-radius: 14px; }
+.primas__mala--seca .ico { background: var(--amapola-claro); color: var(--amapola); }
+.primas__mala--calor .ico { background: var(--trigo-claro); color: #9a6c10; }
+.primas__mala strong { font-family: var(--slab); font-size: 2.4rem; line-height: 1; }
+.primas__mala span { display: grid; font-weight: 700; }
+.primas__mala small { font-weight: 400; font-size: .8rem; color: var(--tinta-2); }
+.primas__tend { display: flex; gap: 12px; align-items: center; border-radius: 18px; padding: 12px 18px; background: var(--campo); }
+.primas__tend span { display: grid; }
+.primas__tend small { font-size: .82rem; color: var(--tinta-2); }
+.primas__flecha { font-size: 1.8rem; font-weight: 700; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #fff; }
+.primas__tend--peor { background: var(--amapola-claro); } .primas__tend--peor .primas__flecha { color: var(--amapola); }
+.primas__tend--mejor { background: var(--veza-claro); } .primas__tend--mejor .primas__flecha { color: var(--veza); }
+@media (max-width: 760px) { .primas { grid-template-columns: 1fr; } .primas__cifra strong { font-size: 4rem; } }
+
+/* ---------- tu tierra: cargando ---------- */
+.tierra-cargando { display: flex; gap: 14px; align-items: center; background: var(--papel); border: 1px dashed var(--linea); border-radius: var(--r-grande); padding: 18px 20px; color: var(--tinta-2); }
+.tierra-cargando p { margin: 0; }
+.tierra-cargando .cargando__tira { flex: none; }
+
+/* ---------- vigor de la parcela (NDVI) ---------- */
+.vigor { --c: var(--veza); --c-claro: var(--veza-claro); background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); padding: 20px 22px; display: grid; gap: 14px; }
+.vigor--vigilar { --c: var(--trigo); --c-claro: var(--trigo-claro); }
+.vigor--alerta { --c: var(--amapola); --c-claro: var(--amapola-claro); }
+.vigor--sin_cultivo, .vigor--sin_referencia { --c: var(--tierra); --c-claro: var(--campo); }
+.vigor__estado { display: flex; gap: 14px; align-items: center; background: var(--c-claro); border-radius: 16px; padding: 14px 16px; }
+.vigor__estado > .ico { flex: none; width: 40px; height: 40px; padding: 8px; border-radius: 50%; background: var(--c); color: #fff; }
+.vigor__estado h3 { font-size: 1.3rem; }
+.vigor__estado p { margin: 2px 0 0; color: var(--tinta-2); }
+.vigor__barra { position: relative; height: 14px; border-radius: 999px; background: linear-gradient(90deg, #d8d2c2, #dfe7d6 40%, #4f8a3e); margin: 10px 0 8px; }
+.vigor__rango { position: absolute; top: -4px; bottom: -4px; border-radius: 999px; background: rgba(23, 34, 25, .14); box-shadow: inset 0 0 0 1.5px rgba(23, 34, 25, .35); }
+.vigor__normal { position: absolute; top: -7px; bottom: -7px; width: 3px; margin-left: -1.5px; background: var(--tinta-2); border-radius: 2px; }
+.vigor__tu { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.vigor__escala { margin: 6px 0 0; font-size: .76rem; color: var(--tinta-2); }
+.vigor__dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.vigor__col { --c: var(--veza); background: var(--campo); border-radius: 16px; padding: 14px 16px 16px; display: grid; gap: 8px; align-content: start; }
+.vigor__col--vigilar { --c: var(--trigo); } .vigor__col--alerta { --c: var(--amapola); }
+.vigor__col--sin_cultivo, .vigor__col--sin_referencia { --c: var(--tierra); }
+.vigor__col--ahora { background: #fff; box-shadow: inset 0 0 0 2px var(--c); }
+.vigor__col--vacia { color: var(--tinta-2); } .vigor__col--vacia p { margin: 0; }
+.vigor__col-t { margin: 0; font-weight: 700; font-size: .95rem; display: grid; }
+.vigor__col-t small { font-weight: 400; font-size: .8rem; color: var(--tinta-2); }
+.vigor__col-estado { margin: 0; display: flex; gap: 8px; align-items: center; }
+.vigor__col-estado .ico { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--c); color: #fff; }
+.vigor__col-estado b { font-size: .95rem; line-height: 1.25; }
+.vigor__col-dato { margin: 0; font-size: .88rem; color: var(--tinta-2); }
+.vigor__col-dato b { font-family: var(--slab); font-size: 1.2rem; margin-right: 4px; }
+.vigor__col-dato .negativo { color: var(--amapola); } .vigor__col-dato .positivo { color: var(--veza); }
+@media (max-width: 720px) { .vigor__dos { grid-template-columns: 1fr; } }
+
+/* ---------- detalle del ranking, más corto ---------- */
+.detalle__sub { margin: 14px 0 8px; }
+.historia--corta { grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.historia--corta li { font-size: .88rem; line-height: 1.35; gap: 8px; }
+.historia--corta .ico { width: 24px; height: 24px; padding: 4px; }
+@media (max-width: 720px) { .historia--corta, .detalle .ficha { grid-template-columns: 1fr; } }
+
+/* ---------- riesgo: desplegable a lo ancho bajo el mapa ---------- */
+.riesgo-marco + .riesgo-detalle { margin-top: 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); padding: 14px 18px; }
+.riesgo-marco + .riesgo-detalle summary { margin: 0; font-size: 1rem; }
+.riesgo-marco + .riesgo-detalle[open] summary { margin-bottom: 12px; }
+.riesgo-marco + .riesgo-detalle .riesgo-lista { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+
+/* ---------- ¿está sana tu parcela? ---------- */
+.salud { --c: var(--veza); --c-claro: var(--veza-claro); display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr); gap: 16px; }
+.salud--vigilar { --c: var(--trigo); --c-claro: var(--trigo-claro); }
+.salud--alerta { --c: var(--amapola); --c-claro: var(--amapola-claro); }
+.salud--sin_cultivo, .salud--sin_referencia { --c: var(--tierra); --c-claro: var(--campo); }
+.salud__hero { background: var(--c); color: #fff; border-radius: var(--r-grande); padding: 24px 26px; display: grid; align-content: center; gap: 14px; position: relative; overflow: hidden; }
+.salud__hero::after { content: ""; position: absolute; right: -50px; top: -50px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255, 255, 255, .1); }
+.salud__icono { width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: grid; place-items: center; }
+.salud__icono .ico { width: 34px; height: 34px; }
+.salud__hero strong { font-family: var(--slab); font-size: 3rem; line-height: 1; display: block; margin-bottom: 8px; }
+.salud__hero p { margin: 0; font-size: 1.02rem; opacity: .95; position: relative; z-index: 1; }
+.salud__dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.salud__camp { --cc: var(--veza); background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-grande); padding: 16px 18px; display: grid; gap: 12px; align-content: start; }
+.salud__camp--vigilar { --cc: var(--trigo); } .salud__camp--alerta { --cc: var(--amapola); }
+.salud__camp--sin_cultivo, .salud__camp--sin_referencia { --cc: var(--tierra); }
+.salud__camp--vacia { color: var(--tinta-2); } .salud__camp--vacia p { margin: 0; }
+.salud__camp-t { margin: 0; font-weight: 700; display: grid; }
+.salud__camp-t small { font-weight: 400; font-size: .8rem; color: var(--tinta-2); }
+.salud__circulos { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 0; }
+.salud__circulos > div { display: grid; justify-items: center; gap: 6px; }
+.salud__circulos small { font-size: .8rem; color: var(--tinta-2); font-weight: 700; }
+.salud__circulo { width: 84px; height: 84px; border-radius: 50%; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, .12), 0 0 0 4px #fff, 0 0 0 5px var(--linea); }
+.salud__circulo--normal { width: 58px; height: 58px; }
+.salud__vs { font-size: .78rem; color: var(--tinta-2); }
+.salud__camp-pie { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.salud__chip { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; background: var(--campo); border-radius: 999px; padding: 4px 10px 4px 4px; }
+.salud__chip .ico { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--cc); color: #fff; }
+.salud__camp-pie b { font-family: var(--slab); font-size: 1.4rem; }
+.salud__camp-pie .negativo { color: var(--amapola); } .salud__camp-pie .positivo { color: var(--veza); }
+@media (max-width: 900px) { .salud { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .salud__dos { grid-template-columns: 1fr; } }
+.riesgo-item__por { grid-column: 2 / -1; margin-top: -4px; font-size: .82rem !important; }
+.riesgo-marco + .riesgo-detalle .riesgo-item { align-items: start; padding: 10px 14px; }
+.riesgo-marco + .riesgo-detalle .riesgo-item__punto { margin-top: 5px; }
+
+/* El mapa de riesgo ocupa todo el alto de la caja de al lado */
+.riesgo-mapa-caja { display: flex; flex-direction: column; }
+.riesgo-mapa-caja .mapa--riesgo { flex: 1; height: auto; min-height: 460px; }
+@media (max-width: 900px) { .riesgo-mapa-caja .mapa--riesgo { min-height: 360px; } }
+
+/* Verdor de 0 a 10 en barras */
+.salud__barras { display: grid; gap: 10px; padding: 4px 0; }
+.salud__fila { display: grid; grid-template-columns: 82px 1fr 42px; align-items: center; gap: 10px; }
+.salud__fila span { font-size: .84rem; font-weight: 700; color: var(--tinta-2); }
+.salud__fila i { height: 22px; border-radius: 999px; background: var(--campo); overflow: hidden; display: block; }
+.salud__fila b { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #c8b48a, #9cc46e 55%, var(--veza)); }
+.salud__fila--normal b { background: #b9bfae; }
+.salud__fila--normal i { height: 14px; }
+.salud__fila em { font-style: normal; font-family: var(--slab); font-size: 1.3rem; font-weight: 700; text-align: right; }
+.salud__fila--normal em { font-size: 1rem; color: var(--tinta-2); }
+
+/* ---------- selector de idioma ---------- */
+.barra__der { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 12px; }
+.barra__der .sesion { justify-self: auto; }
+.idioma { display: flex; padding: 3px; gap: 2px; background: rgba(255, 255, 255, .1); border-radius: 999px; }
+.idioma button { border: 0; background: transparent; color: #e6e9dd; font: inherit; font-size: .8rem; font-weight: 700; letter-spacing: .04em; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.idioma button[aria-pressed="true"] { background: #f3f1e6; color: var(--cebada); }
+.idioma button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, .14); }
+@media (max-width: 720px) { .idioma button { padding: 4px 8px; } }
+@media (max-width: 860px) { .barra__der { grid-column: 2; gap: 8px; } }
+@media (max-width: 520px) { .sesion__txt { display: none; } .sesion__chip { padding-right: 10px; gap: 6px; } .barra { gap: 8px; } }
+html[lang="en"] .hoy::after { content: "today"; }

@@ -82,10 +82,16 @@ def _recoger(referencia: str, espera: float) -> dict:
     con las fuentes no terminadas como {"estado": "pendiente"}.
     """
     t = _servidor._obtener(referencia)
+    if not t.get("descartado") and hasattr(_servidor, "reintentar_fallidas"):
+        _servidor.reintentar_fallidas(t)   # p. ej. SoilGrids, que a veces no responde a la primera
     if t.get("descartado"):
         return {"descartado": True, "avisos": t["avisos"], "sigpac": t["sigpac"], "fuentes": {}}
     if espera > 0:
         wait([t["futuros"][n] for n in _servidor.RAPIDAS], timeout=espera)
+        # Si alguna ha fallado mientras esperábamos, se relanza ya y sale como pendiente:
+        # así la web sabe que tiene que volver a preguntar en vez de dar el suelo por perdido.
+        if hasattr(_servidor, "reintentar_fallidas"):
+            _servidor.reintentar_fallidas(t)
     with _servidor.cerrojo:
         fuentes = {n: t["fuentes"].get(n, {"estado": "pendiente"})
                    for n in (*_servidor.RAPIDAS, *_servidor.LENTAS)}
@@ -334,6 +340,7 @@ def analyze(
         extra = {
             "sigpac":     sig,
             "vegetacion": datos["vegetacion"],
+            "vigilancia": datos["vigilancia"],
             "lluvia_imerg_mensual_mm": datos["lluvia_imerg_mensual_mm"],
             "pendientes": datos["pendientes"],
             "completo":   not datos["pendientes"],

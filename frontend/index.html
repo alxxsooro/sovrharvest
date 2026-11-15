@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=20261115b">
+  <link rel="stylesheet" href="styles.css?v=20261115h">
 </head>
 <body>
   <!-- Iconos -->
@@ -39,6 +39,11 @@
       <a href="#/mi-parcela" data-pag="parcela"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Mi parcela</a>
       <a href="#/recomendacion" data-pag="reco"><svg class="ico" aria-hidden="true"><use href="#i-brote"/></svg>Qué me conviene sembrar</a>
     </nav>
+    <div class="barra__der">
+    <div class="idioma" role="group" aria-label="Idioma">
+      <button type="button" data-lang="es" aria-pressed="true" title="Español">ES</button>
+      <button type="button" data-lang="en" aria-pressed="false" title="English">EN</button>
+    </div>
     <div class="sesion" id="sesion" hidden>
       <button type="button" class="sesion__chip" id="sesion-chip" aria-haspopup="true" aria-expanded="false">
         <span class="sesion__icono" aria-hidden="true"></span>
@@ -49,6 +54,7 @@
         <p class="sesion__ref" id="sesion-ref"></p>
         <button type="button" id="btn-salir">Cambiar de parcela</button>
       </div>
+    </div>
     </div>
   </header>
 
@@ -147,7 +153,7 @@
       </div>
       <section class="bloque cargando" id="cargando" hidden aria-live="polite">
         <div class="cargando__tira" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <p>Revisando 40 años de clima y el suelo de tu parcela…</p>
+        <p>Revisando el clima y el suelo de tu parcela…</p>
       </section>
 
       <div id="resultados" hidden>
@@ -173,8 +179,8 @@
 
         <section class="bloque" aria-labelledby="t-primaveras">
           <div class="bloque__cabeza">
-            <h2 id="t-primaveras">Tus últimas 40 primaveras</h2>
-            <p class="entradilla">Cada barra es un año en tu comarca, medido por satélites de NASA.</p>
+            <h2 id="t-primaveras">¿Cuántas primaveras han ido bien?</h2>
+            <p class="entradilla">Lluvia y calor de cada primavera en tu comarca desde el año 2000, medidos por NASA.</p>
           </div>
           <div id="primaveras"></div>
         </section>
@@ -182,7 +188,7 @@
         <section class="bloque" aria-labelledby="t-plan">
           <div class="bloque__cabeza">
             <h2 id="t-plan">Tu plan, campaña a campaña</h2>
-            <p class="entradilla">Qué hay en el campo cada mes y cuándo hay peligro.</p>
+            <p class="entradilla">Qué hay en el campo cada mes.</p>
           </div>
           <div class="selector" id="selector-plan" role="tablist" aria-label="Elige el plan"></div>
           <div class="plan" id="plan"></div>
@@ -214,16 +220,16 @@
           <section class="bloque" id="bloque-riesgo" aria-labelledby="t-riesgo">
             <div class="bloque__cabeza">
               <h2 id="t-riesgo">¿Hay riesgo de enfermedades ahora cerca de tu finca?</h2>
-              <p class="entradilla">Con el tiempo de las dos últimas semanas medido por NASA, comparado con lo normal en estas fechas.</p>
+              <p class="entradilla">Cada hongo necesita un tiempo concreto: humedad, lluvia y temperaturas suaves. Miramos con datos de NASA si en las dos últimas semanas ha hecho ese tiempo cerca de tu finca.</p>
             </div>
             <div id="riesgo-ahora"></div>
           </section>
-          <section class="bloque" aria-labelledby="t-san">
+          <section class="bloque" aria-labelledby="t-vigor">
             <div class="bloque__cabeza">
-              <h2 id="t-san">Enfermedades de las legumbres en tu zona, año a año</h2>
-              <p class="entradilla">Qué tiempo las favorece y cuántos de los últimos 15 años lo hubo en tu comarca.</p>
+              <h2 id="t-vigor">¿Está sana tu parcela?</h2>
+              <p class="entradilla">Un satélite de NASA mira lo verde que está tu parcela y lo compara con otros años en las mismas fechas. Si una plaga, una enfermedad o la sed la dañan, se ve menos verde. El verdor va de 0 (tierra desnuda) a 10 (cultivo muy verde).</p>
             </div>
-            <div id="sanidad"></div>
+            <div id="vigor"></div>
           </section>
           <section class="bloque" aria-labelledby="t-cereal">
             <div class="bloque__cabeza">
@@ -259,7 +265,8 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="config.js?v=20261115b"></script>
-  <script src="app.js?v=20261115b"></script>
+  <script src="config.js?v=20261115h"></script>
+  <script src="app.js?v=20261115h"></script>
+  <script src="i18n.js?v=20261115h"></script>
 </body>
 </html>

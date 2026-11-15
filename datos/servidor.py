@@ -29,6 +29,8 @@ RAPIDAS = ("power", "soilgrids")
 LENTAS = ("imerg", "modis")
 DESDE, HASTA = 2015, date.today().year - 1
 DESDE_MODIS = HASTA - 4   # MODIS es muy lento (~50 s por fecha): solo las 5 últimas campañas
+# ...más la campaña en curso (desde octubre ya es la siguiente), para vigilar el vigor de ahora
+HASTA_MODIS = date.today().year + (1 if date.today().month >= 10 else 0)
 HILOS_MODIS = 8
 
 app = FastAPI(title="SovrHarvest · recogida")
@@ -47,7 +49,7 @@ def _modis(clave, lat, lon):
     ruta = os.path.join(CSV_MODIS, f"{clave}.csv")
     if os.path.exists(ruta):
         return rc.f_modis_csv(ruta)
-    return rc.f_modis(lat, lon, DESDE_MODIS, HASTA, HILOS_MODIS)
+    return rc.f_modis(lat, lon, DESDE_MODIS, HASTA_MODIS, HILOS_MODIS)
 
 
 def _lanzar(clave, ref):
@@ -88,7 +90,27 @@ def _lanzar(clave, ref):
 
     for n in (*RAPIDAS, *LENTAS):
         t["futuros"][n] = pool.submit(correr, n)
+    t["correr"] = correr
+    t["reintentos"] = {}
     return t
+
+
+MAX_REINTENTOS = 3
+
+
+def reintentar_fallidas(t):
+    """Vuelve a lanzar las fuentes que acabaron en error (hasta MAX_REINTENTOS veces cada una).
+    Sin esto, un fallo puntual (SoilGrids devuelve 502 o tarda demasiado) se quedaba
+    guardado en memoria y la parcela salía sin suelo hasta reiniciar el servidor."""
+    if t.get("descartado") or "correr" not in t:
+        return
+    with cerrojo:
+        for n in (*RAPIDAS, *LENTAS):
+            f = t["fuentes"].get(n)
+            if f and f.get("estado") == "error" and t["reintentos"].get(n, 0) < MAX_REINTENTOS:
+                t["reintentos"][n] = t["reintentos"].get(n, 0) + 1
+                del t["fuentes"][n]
+                t["futuros"][n] = pool.submit(t["correr"], n)
 
 
 def _vista(t):
