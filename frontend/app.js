@@ -49,7 +49,7 @@ const refTexto = (r) => [r.provincia, r.municipio, r.agregado, r.zona, r.poligon
 function guardarParcela(p) { estado.parcela = p; try { localStorage.setItem("sovrharvest.parcela", JSON.stringify(p)); } catch { /* sin almacenamiento */ } }
 function leerParcela() { try { return JSON.parse(localStorage.getItem("sovrharvest.parcela") || "null"); } catch { return null; } }
 function salir() {
-  estado.parcela = null; estado.datos = null;
+  estado.parcela = null; estado.datos = null; estado.pintada = null;
   try { localStorage.removeItem("sovrharvest.parcela"); } catch { /* nada */ }
   $("#resultados").hidden = true; estado.datos = null;
   location.hash = "#/entrar";
@@ -193,7 +193,7 @@ function dibujarRecinto(mapa, parcela, color, etiqueta) {
 }
 
 // ---------- pantallas ----------
-const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela" };
+const VISTAS = { "#/entrar": "entrar", "#/mi-parcela": "parcela", "#/recomendacion": "reco" };
 const SEGMENTOS = [["provincia", "Prov."], ["municipio", "Mun."], ["agregado", "Agr."], ["zona", "Zona"], ["poligono", "Pol."], ["parcela", "Parc."], ["recinto", "Rec."]];
 const refHTML = (r) => `<div class="ref" aria-label="Referencia SIGPAC ${esc(refTexto(r))}">${SEGMENTOS.map(([k, t]) => `<span class="ref__seg ${k === "agregado" || k === "zona" ? "ref__seg--menor" : ""}"><b>${esc(r[k])}</b><small>${t}</small></span>`).join("")}</div>`;
 
@@ -203,12 +203,28 @@ async function enrutar() {
   document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== `vista-${vista}`));
   document.body.classList.toggle("modo-intro", vista === "entrar");
   const conSesion = Boolean(estado.parcela) && vista !== "entrar";
-  $("#sesion").hidden = !conSesion;
-  if (conSesion) $("#sesion-ref").textContent = `Pol. ${estado.parcela.referencia.poligono} · Parc. ${estado.parcela.referencia.parcela} · ${estado.parcela.lugar}`;
+  $("#sesion").hidden = !conSesion; $("#nav-pag").hidden = !conSesion;
+  $("#sesion-menu").hidden = true; $("#sesion-chip").setAttribute("aria-expanded", "false");
+  document.querySelectorAll("#nav-pag a").forEach((a) => (a.dataset.pag === vista ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (conSesion) {
+    const p = estado.parcela;
+    $("#sesion-lugar").textContent = (p.lugar || "Tu parcela").split(",")[0];
+    $("#sesion-ha").textContent = `${num(p.superficie_ha)} ha · ${p.regadio ? "regadío" : "secano"}`;
+    $("#sesion-ref").innerHTML = `Referencia SIGPAC<b>${esc(refTexto(p.referencia))}</b>${esc(p.lugar || "")}`;
+  }
   avisoEjemplo();
   window.scrollTo(0, 0);
   if (vista === "entrar") await mostrarEntrar();
   if (vista === "parcela") await mostrarParcela();
+  if (vista === "reco") mostrarReco();
+}
+
+function mostrarReco() {
+  const cargando = Boolean(estado.analizando);
+  $("#reco-vacio").hidden = cargando || Boolean(estado.datos);
+  $("#cargando").hidden = !cargando;
+  $("#resultados").hidden = cargando || !estado.datos;
+  if (!$("#resultados").hidden && cm.mapa) setTimeout(() => cm.mapa.invalidateSize(), 50);
 }
 
 function irA(id) {
@@ -337,11 +353,66 @@ async function entrar(ev) {
 
 // ---------- buscar por dirección ----------
 function cambiarModo(modo) {
-  const calle = modo === "calle";
-  $("#tab-sigpac").setAttribute("aria-selected", !calle); $("#tab-calle").setAttribute("aria-selected", calle);
-  $("#modo-sigpac").hidden = calle; $("#modo-calle").hidden = !calle;
+  ["calle", "mapa", "sigpac"].forEach((m) => { $(`#tab-${m}`).setAttribute("aria-selected", m === modo); $(`#modo-${m}`).hidden = m !== modo; });
   limpiarAvisosEntrada();
-  if (calle) $("#calle").focus();
+  if (modo === "calle") $("#calle").focus();
+}
+
+// ---------- buscar la finca en el mapa ----------
+const bm = { mapa: null, capa: null, parcela: null };
+async function abrirBuscadorMapa(prov) {
+  const geo = await cargarProvincias();
+  geoCyl = geo;
+  const caja = $("#buscador-mapa");
+  caja.hidden = false; document.body.classList.add("sin-scroll");
+  const sel = $("#buscador-provincia");
+  sel.innerHTML = `<option value="">Toda Castilla y León</option>${Object.entries(PROVINCIAS).map(([c, n]) => `<option value="${c}" ${String(c) === String(prov) ? "selected" : ""}>${esc(n)}</option>`).join("")}`;
+  if (!bm.mapa) {
+    bm.mapa = L.map("mapa-buscador", { zoomControl: false, minZoom: 7, maxZoom: 19 });
+    L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(bm.mapa);
+    L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/jpeg", { maxZoom: 19, attribution: "Ortofoto PNOA © IGN" }).addTo(bm.mapa);
+    L.tileLayer("https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}&format=image/png", { maxZoom: 19 }).addTo(bm.mapa);
+    L.tileLayer.wms("https://idecyl.jcyl.es/geoserver/agricultura/wms", { layers: "spac_recinto_25", format: "image/png", transparent: true, version: "1.1.1", minZoom: 14, maxZoom: 19, attribution: "SIGPAC CyL © Junta de Castilla y León" }).addTo(bm.mapa);
+    L.geoJSON(geo, { style: { color: "#f3f1e6", weight: 2, fillOpacity: 0 }, interactive: false }).addTo(bm.mapa);
+    bm.mapa.on("click", pincharBuscador);
+    bm.mapa.on("zoomend", () => {
+      if (bm.parcela) return;
+      $("#buscador-pista").hidden = false;
+      $("#buscador-pista").textContent = bm.mapa.getZoom() >= 14 ? "Pincha en tu finca" : "Acércate con la rueda del ratón o con los dedos hasta ver las lindes y pincha en tu finca";
+    });
+  }
+  centrarProvincia(prov);
+  setTimeout(() => bm.mapa.invalidateSize(), 30);
+}
+function centrarProvincia(prov) {
+  const f = geoCyl.features.find((x) => Number(x.properties.codigo) === Number(prov));
+  bm.mapa.fitBounds(f ? L.geoJSON(f).getBounds() : [[40.08, -7.08], [43.24, -1.77]], { padding: [20, 20] });
+  $("#buscador-pista").hidden = false;
+  $("#buscador-pista").textContent = "Acércate con la rueda del ratón o con los dedos hasta ver las lindes y pincha en tu finca";
+}
+function cerrarBuscadorMapa() { $("#buscador-mapa").hidden = true; document.body.classList.remove("sin-scroll"); }
+
+async function pincharBuscador(e) {
+  const ficha = $("#buscador-ficha");
+  if (bm.mapa.getZoom() < 14) { bm.mapa.setView(e.latlng, Math.min(bm.mapa.getZoom() + 3, 16)); return; }
+  if (!CFG.API_URL) { ficha.hidden = false; ficha.innerHTML = `<p>Para buscar en el mapa hace falta la API. Usa la parcela de ejemplo o la referencia SIGPAC.</p>`; return; }
+  ficha.hidden = false; ficha.innerHTML = `<p class="buscador-mapa__cargando">Buscando la parcela…</p>`;
+  $("#mapa-buscador").classList.add("buscando");
+  try {
+    const r = await fetch(api(`/sigpac/punto?${new URLSearchParams({ lat: e.latlng.lat, lon: e.latlng.lng })}`));
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No hay ninguna parcela ahí.");
+    const p = await r.json();
+    p.lugar = (await direccionDe(p.centro)) || p.lugar;
+    bm.parcela = p;
+    if (bm.capa) bm.capa.remove();
+    bm.capa = L.geoJSON(p.geometria, { style: { color: "#fff", weight: 3, fillColor: "#c28f22", fillOpacity: 0.45 } }).addTo(bm.mapa);
+    $("#buscador-pista").hidden = true;
+    ficha.innerHTML = `<div class="buscador-mapa__datos"><b>${esc(p.lugar || "Parcela")}</b><span>${num(p.superficie_ha)} ha · ${esc(p.uso_texto || p.uso_sigpac || "")} · SIGPAC ${esc(refTexto(p.referencia))}</span></div>
+      <button type="button" class="btn btn--principal" id="btn-entrar-mapa">Entrar con esta parcela</button>`;
+    $("#btn-entrar-mapa").onclick = async () => { $("#form-entrar").ponerRef(p.referencia); cerrarBuscadorMapa(); await abrirParcela(p); };
+  } catch (err) {
+    ficha.innerHTML = `<p>${esc(err.message)} Prueba a pinchar en el centro de tu finca.</p>`;
+  } finally { $("#mapa-buscador").classList.remove("buscando"); }
 }
 
 async function buscarCalle(ev) {
@@ -398,16 +469,16 @@ function pintarFicha(p, cargando = false) {
       <div><strong>${p.regadio ? "Regadío" : "Secano"}</strong><span>${esc(p.uso_texto || p.uso_sigpac || "")}</span></div>
     </div>
     <div class="botones">
-      ${mia ? `<button type="button" class="btn btn--oscuro" id="btn-acercar">${ico("i-lupa")} De cerca</button>
+      ${mia ? `<button type="button" class="btn btn--oscuro" id="btn-sembrar">${ico("i-brote")} Qué me conviene sembrar</button>
       <button type="button" class="btn btn--claro" id="btn-region">Toda la región</button>`
-    : `<button type="button" class="btn btn--oscuro" id="btn-volver">Volver a mi parcela</button>
-      <button type="button" class="btn btn--claro" id="btn-acercar">${ico("i-lupa")} De cerca</button>`}
+    : `<button type="button" class="btn btn--oscuro" id="btn-sembrar">${ico("i-brote")} Qué conviene aquí</button>
+      <button type="button" class="btn btn--claro" id="btn-volver">Volver a mi parcela</button>`}
     </div>
     <p class="ficha-pista">${mia ? "Pincha otra parcela en el mapa para ver sus datos." : "Tu parcela sigue marcada en rojo."}</p>`;
   const mapa = estado.mapas["mapa-parcela"];
   const hueco = window.innerWidth > 860 ? { paddingTopLeft: [380, 40], paddingBottomRight: [40, 40] } : { padding: [30, 30] };
   const acercar = () => mapa.flyToBounds(L.geoJSON(p.geometria).getBounds(), { maxZoom: 17, duration: SIN_MOVIMIENTO ? 0 : 1.2, ...hueco });
-  $("#btn-acercar").onclick = acercar;
+  $("#btn-sembrar").onclick = () => $("#paso-siembra").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
   if ($("#btn-region")) $("#btn-region").onclick = () => mapa.flyToBounds([[40.08, -7.08], [43.24, -1.77]], { duration: SIN_MOVIMIENTO ? 0 : 1.2 });
   if ($("#btn-volver")) $("#btn-volver").onclick = () => elegirParcela(estado.parcela);
   document.querySelector(`#formulario input[name=riego][value=${p.regadio ? "regadio" : "secano"}]`).checked = true;
@@ -456,6 +527,8 @@ function aviso(texto) {
 
 async function mostrarParcela() {
   const p = estado.parcela;
+  if (estado.pintada === refTexto(p.referencia) && estado.mapas["mapa-parcela"]) { setTimeout(() => estado.mapas["mapa-parcela"].invalidateSize(), 30); return; }
+  estado.pintada = refTexto(p.referencia);
   estado.activa = null;
   const { mapa } = await pintarCastilla("mapa-parcela", p.referencia.provincia);
   if (estado.capas.recinto) estado.capas.recinto.remove();
@@ -517,21 +590,23 @@ async function cargarAnalisis(parcela, r) {
 async function analizar(ev, { quieto = false } = {}) {
   ev?.preventDefault();
   const err = $("#error-form"); err.hidden = true;
-  $("#cargando").hidden = false;
-  if (!quieto) { $("#resultados").hidden = true; $("#cargando").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "center" }); }
+  if (!quieto) { estado.analizando = true; if (location.hash !== "#/recomendacion") location.hash = "#/recomendacion"; else mostrarReco(); }
   else $("#resultados").classList.add("resultados--cargando");
   try {
     const [d] = await Promise.all([cargarAnalisis(activa(), leerRotacion()), esperar(quieto ? 300 : 900)]);
     estado.datos = d;
     pintar(d);
     avisoEjemplo();
-    $("#resultados").hidden = false;
-    if (!quieto) $("#veredicto").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
+    cambiarPestana("reco", false);
   } catch (e) {
     err.textContent = `No hemos podido analizar ${esMia(activa()) ? "tu parcela" : "esta parcela"}: ${e.message}.`;
     err.hidden = false;
-    if (quieto) $("#resultados").hidden = true;
-  } finally { $("#cargando").hidden = true; $("#resultados").classList.remove("resultados--cargando"); }
+    if (!quieto) location.hash = "#/mi-parcela";
+  } finally {
+    estado.analizando = false;
+    $("#resultados").classList.remove("resultados--cargando");
+    if (location.hash === "#/recomendacion") { mostrarReco(); window.scrollTo(0, 0); }
+  }
 }
 
 // ---------- 3. resultados ----------
@@ -576,7 +651,6 @@ function pintar(d) {
   pintarPlan(d);
   pintarTierra(d.suelo);
   $("#avisos").innerHTML = "";
-  pintarZonas();
   estado.simLeg = null;
   pintarSimulador(d); pintarSanidad(d); pintarCerealDespues(d);
   estado.riesgoPintado = false;
@@ -744,46 +818,29 @@ function pintarPrimaveras(c) {
   const serie = (vals) => c.anios.map((a, i) => ({ a, v: vals?.[i] })).filter((x) => x.v !== null && x.v !== undefined);
   const lluvia = serie(c.lluvia_primavera_mm), calor = serie(c.dias_calor_mayo_30);
   const seca = c.umbral_primavera_seca_mm ?? 120, humeda = c.umbral_primavera_humeda_mm ?? 180;
-  const pct = (s, fn, desde, hasta) => { const t = s.slice(desde, hasta); return t.length ? Math.round((t.filter((x) => fn(x.v)).length / t.length) * 100) : 0; };
-
-  const grafica = ({ s, cat, txt, linea, lineaTxt, unidad }) => {
-    const n = s.length, corte = Math.max(0, n - 15);
-    const max = Math.max(linea * 1.25, ...s.map((x) => x.v)) * 1.05;
-    const barras = s.map((x, i) => {
-      const h = Math.max(2, (x.v / max) * 100);
-      const t = `${x.a}: ${txt(x.v)}`;
-      return `<button type="button" class="barra barra--${cat(x.v)}${i < corte ? " barra--antes" : ""}" style="--h:${h}%" data-globo="${esc(t)}" aria-label="${esc(t)}"></button>`;
-    }).join("");
-    const anios = s.map((x, i) => (i === 0 || i === n - 1 || x.a % 10 === 0 ? `<span style="grid-column:${i + 1}">${x.a}</span>` : "")).join("");
-    return `<div class="grafica" style="--n:${n}">
-      <div class="grafica__zona">
-        <div class="grafica__reciente" style="left:${(corte / n) * 100}%"><span>Últimos 15 años</span></div>
-        <div class="grafica__linea" style="bottom:${(linea / max) * 100}%"><span>${esc(lineaTxt)}</span></div>
-        <div class="grafica__barras">${barras}</div>
+  const deCada10 = (t, fn) => (t.length ? Math.round((t.filter((x) => fn(x.v)).length / t.length) * 10) : 0);
+  const iconos = (n, clase) => `<span class="de10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? clase : ""}"></i>`).join("")}</span>`;
+  const mosaico = (t, cat, valor, unidad) => `<div class="mosaico">${t.map((x) => `<button type="button" class="tesela tesela--${cat(x.v)}" data-globo="${esc(`${x.a}: ${valor(x.v)} ${unidad}`)}" aria-label="${esc(`${x.a}: ${valor(x.v)} ${unidad}`)}"><small>${x.a}</small><b>${valor(x.v)}</b></button>`).join("")}</div>`;
+  const bloque = ({ icono, titulo, ayuda, s, cat, mala, claseMala, txtMala, valor, unidad, leyenda }) => {
+    const corte = Math.max(0, s.length - 15), antes = s.slice(0, corte), ahora = s.slice(corte);
+    const nA = deCada10(antes, mala), nH = deCada10(ahora, mala);
+    const cambio = nH > nA ? "Ahora pasa más a menudo" : nH < nA ? "Ahora pasa menos" : "Pasa igual que antes";
+    return `<article class="clima2">
+      <header class="clima2__cabeza"><h3>${ico(icono)} ${titulo} ${tip(ayuda)}</h3><span class="clima2__cambio clima2__cambio--${nH > nA ? "peor" : nH < nA ? "mejor" : "igual"}">${cambio}</span></header>
+      <div class="clima2__comparar">
+        <div><small>Antes (${antes[0]?.a ?? ""}-${antes[antes.length - 1]?.a ?? ""})</small><strong>${nA} de cada 10</strong>${iconos(nA, claseMala)}<span>${txtMala}</span></div>
+        <div class="clima2__ahora"><small>Ahora (últimos 15 años)</small><strong>${nH} de cada 10</strong>${iconos(nH, claseMala)}<span>${txtMala}</span></div>
       </div>
-      <div class="grafica__anios">${anios}</div>
-    </div>`;
-  };
-  const bloque = (icono, titulo, ayuda, cifra, cifraTxt, antes, graf, leyenda) => `
-    <article class="clima-bloque">
-      <header class="clima-bloque__cabeza">
-        <h3>${ico(icono)} ${titulo} ${tip(ayuda)}</h3>
-        <div class="clima-cifra"><strong>${cifra}</strong><span>${cifraTxt}<br><em>${antes}</em></span></div>
-      </header>
-      ${graf}
-      <div class="clima-leyenda">${leyenda.map(([cls, t]) => `<span><i class="barra--${cls}"></i>${t}</span>`).join("")}</div>
+      <div class="clima2__mosaicos">
+        ${antes.length ? `<div><p class="clima2__sub">Antes</p>${mosaico(antes, cat, valor, unidad)}</div>` : ""}
+        <div class="clima2__reciente"><p class="clima2__sub">Últimos 15 años</p>${mosaico(ahora, cat, valor, unidad)}</div>
+      </div>
+      <div class="clima-leyenda">${leyenda.map(([cl, t]) => `<span><i class="tesela--${cl}"></i>${t}</span>`).join("")}</div>
     </article>`;
-
-  const cl = Math.max(0, lluvia.length - 15), cc = Math.max(0, calor.length - 15);
+  };
   $("#primaveras").innerHTML = `
-    ${bloque("i-gota", "Lluvia de marzo a mayo", "seca",
-      `${pct(lluvia, (v) => v < seca, cl, lluvia.length)} %`, "primaveras secas en los últimos 15 años", `antes, ${pct(lluvia, (v) => v < seca, 0, cl)} %`,
-      grafica({ s: lluvia, cat: (v) => (v < seca ? "seca" : v > humeda ? "humeda" : "normal"), txt: (v) => `${num(v, 0)} mm`, linea: seca, lineaTxt: `${seca} mm`, unidad: "mm" }),
-      [["seca", "Seca"], ["normal", "Normal"], ["humeda", "Húmeda"]])}
-    ${calor.length ? bloque("i-sol", "Días de más de 30 °C en mayo", "flor",
-      `${pct(calor, (v) => v > 3, cc, calor.length)} %`, "mayos con calor fuerte en los últimos 15 años", `antes, ${pct(calor, (v) => v > 3, 0, cc)} %`,
-      grafica({ s: calor, cat: (v) => (v === 0 ? "calor0" : v <= 3 ? "calor1" : "calor2"), txt: (v) => `${v} ${v === 1 ? "día" : "días"} de más de 30 °C`, linea: 3, lineaTxt: "3 días", unidad: "días" }),
-      [["calor0", "Ninguno"], ["calor1", "1 a 3 días"], ["calor2", "Más de 3"]]) : ""}`;
+    ${bloque({ icono: "i-gota", titulo: "Lluvia de marzo a mayo", ayuda: "seca", s: lluvia, cat: (v) => (v < seca ? "seca" : v > humeda ? "humeda" : "normal"), mala: (v) => v < seca, claseMala: "seca", txtMala: `primaveras secas (menos de ${seca} mm)`, valor: (v) => num(v, 0), unidad: "mm", leyenda: [["seca", `Seca, menos de ${seca} mm`], ["normal", "Normal"], ["humeda", `Húmeda, más de ${humeda} mm`]] })}
+    ${calor.length ? bloque({ icono: "i-sol", titulo: "Calor en mayo, cuando florecen", ayuda: "flor", s: calor, cat: (v) => (v === 0 ? "calor0" : v <= 3 ? "calor1" : "calor2"), mala: (v) => v > 3, claseMala: "calor2", txtMala: "mayos con más de 3 días de más de 30 °C", valor: (v) => String(v), unidad: "días de más de 30 °C", leyenda: [["calor0", "Ningún día"], ["calor1", "1 a 3 días"], ["calor2", "Más de 3 días"]] }) : ""}`;
 }
 
 function pintarSelectorPlan(d) {
@@ -1140,7 +1197,7 @@ function imprimirInforme() {
 
 
 // ---------- pestañas del resultado ----------
-function cambiarPestana(id) {
+function cambiarPestana(id, mover = true) {
   ["reco", "sim", "san"].forEach((k) => {
     const sel = k === id;
     $(`#tab-${k}`).setAttribute("aria-selected", sel);
@@ -1149,7 +1206,7 @@ function cambiarPestana(id) {
   if (id === "san" && !estado.riesgoPintado && estado.datos) { estado.riesgoPintado = true; pintarRiesgo(estado.datos); }
   if (id === "san" && rg.mapa) setTimeout(() => rg.mapa.invalidateSize(), 50);
   if (id === "reco" && cm.mapa) setTimeout(() => cm.mapa.invalidateSize(), 50);
-  $(".pestanas-res").scrollIntoView({ behavior: SIN_MOVIMIENTO ? "auto" : "smooth", block: "start" });
+  if (mover) window.scrollTo({ top: 0, behavior: SIN_MOVIMIENTO ? "auto" : "smooth" });
 }
 
 // ---------- enfermedades ----------
@@ -1299,21 +1356,29 @@ function dibujarRiesgo(d) {
     const peor = base.reduce((a, p) => (!a || ORDEN_NIVEL[p.enfermedades[k].nivel] > ORDEN_NIVEL[a.enfermedades[k].nivel] || (p.enfermedades[k].nivel === a.enfermedades[k].nivel && (p.enfermedades[k].dias ?? 0) > (a.enfermedades[k].dias ?? 0)) ? p : a), null);
     return { k, ...peor.enfermedades[k], donde: peor.nombre };
   }).sort((a, b) => ORDEN_NIVEL[b.nivel] - ORDEN_NIVEL[a.nivel]);
-  const altos = resumen.filter((x) => x.nivel === "alto");
-  const afectados = new Set(altos.flatMap((x) => E[x.k].cultivos));
+  // Cómo queda cada cultivo con el riesgo de ahora
+  const peorDe = (cultivo) => resumen.filter((x) => E[x.k].cultivos.includes(cultivo)).sort((a, b) => ORDEN_NIVEL[b.nivel] - ORDEN_NIVEL[a.nivel])[0];
   const orden = ordenar(d);
-  const mejorLeg = orden.find((l) => !afectados.has(l.cultivo));
-  const topAfectada = orden[0] && afectados.has(orden[0].cultivo);
-  const cerealMejor = afectados.has("trigo") && !afectados.has("cebada") ? "cebada" : afectados.has("cebada") && !afectados.has("trigo") ? "trigo" : null;
+  const evalua = (c) => { const p = peorDe(c); return { c, nivel: p?.nivel || "bajo", enf: resumen.filter((x) => E[x.k].cultivos.includes(c) && x.nivel !== "bajo").map((x) => E[x.k].nombre) }; };
+  const legs = orden.map((l) => ({ ...evalua(l.cultivo), puesto: l.puesto }));
+  const cereales = ["trigo", "cebada"].map(evalua);
+  const mejorLeg = [...legs].sort((a, b) => ORDEN_NIVEL[a.nivel] - ORDEN_NIVEL[b.nivel] || a.puesto - b.puesto)[0];
+  const mejorCer = [...cereales].sort((a, b) => ORDEN_NIVEL[a.nivel] - ORDEN_NIVEL[b.nivel])[0];
+  const fila = (x, nom) => `<li class="riesgo-cult riesgo-cult--${x.nivel}"><span class="riesgo-cult__ico">${ico(x.nivel === "bajo" ? "i-ok" : x.nivel === "medio" ? "i-medio" : "i-mal")}</span><b>${esc(nom)}</b><small>${x.enf.length ? esc(x.enf.join(", ")) : "Sin riesgo ahora"}</small></li>`;
+  const porque = (x) => (x.nivel === "bajo" ? "no tiene riesgo con el tiempo de estas semanas" : x.nivel === "medio" ? `solo tiene riesgo medio (${x.enf.join(", ").toLowerCase()})` : `todas tienen riesgo alto ahora; es la menos mala, pero vigila (${x.enf.join(", ").toLowerCase()})`);
   $("#riesgo-lado").innerHTML = `
-    <p class="riesgo-lado__titulo">A ${rg.radio} km de tu finca${cerca.length ? ` (${cerca.length} ${cerca.length === 1 ? "zona" : "zonas"})` : " (zona más cercana)"}</p>
+    <p class="riesgo-lado__titulo">Lo mejor para sembrar ahora a ${rg.radio} km de tu finca</p>
+    <div class="riesgo-mejor">
+      <div style="--c:${COLOR_LEG[mejorLeg?.c] || "var(--veza)"}"><small>Legumbre</small><strong>${esc(nombre(mejorLeg?.c || ""))}</strong><span>${mejorLeg ? (mejorLeg.puesto === 1 ? "Es tu primera opción y " : `Sube desde el ${mejorLeg.puesto}.º puesto: `) + porque(mejorLeg) : ""}</span></div>
+      <div style="--c:var(--trigo)"><small>Cereal</small><strong>${esc(nombreGrupo(mejorCer.c))}</strong><span>${cereales[0].nivel === cereales[1].nivel ? (cereales[0].nivel === "bajo" ? "Ni trigo ni cebada tienen riesgo ahora: elige según tu rotación" : `Trigo y cebada tienen riesgo ${cereales[0].nivel} ahora: elige según tu rotación y vigila`) : `${porque(mejorCer).charAt(0).toUpperCase()}${porque(mejorCer).slice(1)}`}</span></div>
+    </div>
+    <p class="riesgo-lado__sub">Cómo está cada cultivo</p>
+    <ul class="riesgo-cultivos">${legs.map((x) => fila(x, nombre(x.c))).join("")}${cereales.map((x) => fila(x, nombreGrupo(x.c))).join("")}</ul>
+    <details class="riesgo-detalle"><summary>Ver las enfermedades una a una</summary>
     <ul class="riesgo-lista">${resumen.map((x) => `<li class="riesgo-item riesgo-item--${x.nivel}">
       <span class="riesgo-item__punto"></span>
       <span><b>${esc(E[x.k].nombre)}</b><small>Afecta a: ${E[x.k].cultivos.map((cc) => esc(nombreGrupo(cc))).join(", ")}</small></span>
-      <span class="riesgo-item__dato"><b>${x.dias ?? "—"} días</b><small>${x.normal !== null && x.normal !== undefined ? `normal: ${num(x.normal, 0)}` : ""}</small></span></li>`).join("")}</ul>
-    <div class="riesgo-consejo">${ico(altos.length ? "i-mal" : "i-ok")}<p>${altos.length
-      ? `<b>Ahora mismo, ojo con ${esc(altos.map((x) => E[x.k].nombre.toLowerCase()).join(" y "))}.</b> ${topAfectada && mejorLeg ? `Afecta a la ${esc(nombre(orden[0].cultivo).toLowerCase())}, tu primera opción: con este tiempo, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())} es la alternativa más segura.` : mejorLeg ? `Tu mejor opción, la ${esc(nombre(mejorLeg.cultivo).toLowerCase())}, no se ve afectada.` : "Afecta a todas las legumbres que encajan en tu parcela: vigila y consulta a tu técnico."}${cerealMejor ? ` En cereal, mejor ${esc(nombreGrupo(cerealMejor).toLowerCase())}.` : ""}`
-      : `<b>No hay riesgo alto cerca de tu finca.</b> El tiempo de las dos últimas semanas no favorece estas enfermedades más de lo normal. Tu mejor opción sigue siendo la ${esc(nombre(orden[0]?.cultivo || "").toLowerCase())}.`}</p></div>`;
+      <span class="riesgo-item__dato"><b>${x.dias ?? "—"} días</b><small>${x.normal !== null && x.normal !== undefined ? `normal: ${num(x.normal, 0)}` : ""}</small></span></li>`).join("")}</ul></details>`;
 }
 
 // ---------- ¿y si lo hubiera hecho antes? (rediseño) ----------
@@ -1363,14 +1428,19 @@ function pintarSimulador(d) {
     </div>
     <div class="sim2-cuerpo">
       <figure class="sim2-grafica">
-        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea</figcaption>
+        <figcaption>Lo que llevarías ganado de más (o de menos), año a año, en € por hectárea<small>Los puntos grandes son los años de ${esc(nom)}; los «!», años en que algo salió mal. Pasa el ratón por un punto para ver ese año.</small></figcaption>
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventaja acumulada con ${esc(nom)} frente a lo de siempre">
           <defs><clipPath id="sim-arriba"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="sim-abajo"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
           ${ticks}
           <polygon points="${areaD}" class="sim2-hueco sube" clip-path="url(#sim-arriba)"/>
           <polygon points="${areaD}" class="sim2-hueco baja" clip-path="url(#sim-abajo)"/>
           <polyline points="${lineaD}" class="sim2-linea" style="stroke:var(--tinta)"/>
-          ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" class="sim2-punto"/>`).join("")}
+          ${anios.map((x, i) => {
+            if (x.falta) return "";
+            const leg = LEGUMINOSAS.includes(x.cp), dd = x.mp - x.ma;
+            const t = `${x.a} · Con tu plan: ${nombreGrupo(x.cp).toLowerCase()}, ${eur(x.mp)}/ha${x.ahorro ? ` (con ${eur(x.ahorro)} de abono ahorrado)` : ""}${x.extra ? ` (con ${eur(x.extra)} de PAC)` : ""}. Lo de siempre: ${nombreGrupo(x.ca).toLowerCase()}, ${eur(x.ma)}/ha. Ese año ${dd >= 0 ? "ganas" : "pierdes"} ${eur(Math.abs(dd))}.${x.ev.length ? ` Hubo: ${x.ev.join(", ").toLowerCase()}.` : ""}`;
+            return `<g class="sim2-pt" tabindex="0" data-globo="${esc(t)}" aria-label="${esc(t)}"><circle cx="${X(i).toFixed(1)}" cy="${Y(x.accP - x.accA).toFixed(1)}" r="14" class="sim2-pt__zona"/><circle cx="${X(i).toFixed(1)}" cy="${Y(x.accP - x.accA).toFixed(1)}" r="${leg ? 6 : 3.5}" class="sim2-punto ${leg ? "es-leg" : ""}" style="${leg ? `fill:${COLOR_LEG[x.cp]}` : ""}"/>${x.ev.length && leg ? `<text x="${X(i).toFixed(1)}" y="${(Y(x.accP - x.accA) - 12).toFixed(1)}" class="sim2-aviso" text-anchor="middle">!</text>` : ""}</g>`;
+          }).join("")}
           ${anios.map((x, i) => (i % 2 === 0 || i === n - 1 ? `<text x="${X(i)}" y="${H - 8}" class="sim2-eje" text-anchor="middle">${x.a}</text>` : "")).join("")}
           <text x="${W - pr}" y="${pt + 10}" class="sim2-etq" text-anchor="end" style="fill:var(--veza)">Por encima: ganas más con ${esc(nom)}</text>
           <text x="${W - pr}" y="${H - pb - 6}" class="sim2-etq" text-anchor="end" style="fill:var(--amapola)">Por debajo: ganas menos</text>
@@ -1382,16 +1452,6 @@ function pintarSimulador(d) {
         <div><strong>${legAnios.length * 1}</strong><span>veces que habrías cobrado la ayuda de la PAC por rotar</span></div>
       </div>
     </div>
-    <p class="sim2-sub">Campaña a campaña · toca un año para ver qué pasó</p>
-    <div class="sim2-tira">${anios.map((x) => {
-      if (x.falta) return `<div class="sim2-anio sim2-anio--vacio"><small>${x.a}</small><span>sin dato</span></div>`;
-      const dd = x.mp - x.ma, leg = LEGUMINOSAS.includes(x.cp);
-      const t = `${x.a}: con tu plan, ${nombreGrupo(x.cp).toLowerCase()} → ${eur(x.mp)}${x.ahorro ? ` (incluye ${eur(x.ahorro)} de abono ahorrado)` : ""}${x.extra ? ` (incluye ${eur(x.extra)} de PAC)` : ""}. Lo de siempre, ${nombreGrupo(x.ca).toLowerCase()} → ${eur(x.ma)}.${x.ev.length ? ` Ese año: ${x.ev.join(", ").toLowerCase()}.` : ""}`;
-      return `<button type="button" class="sim2-anio ${leg ? "es-leg" : ""}" style="${leg ? `--c:${COLOR_LEG[x.cp]}` : ""}" data-globo="${esc(t)}" aria-label="${esc(t)}">
-        <small>${x.a}</small><b>${esc(leg ? nombre(x.cp) : nombreGrupo(x.cp))}</b>
-        <span class="${dd >= 0 ? "positivo" : "negativo"}">${dd >= 0 ? "+" : "−"}${eur(Math.abs(dd))}</span>
-        ${x.ev.length ? `<em title="${esc(x.ev.join(", "))}">${ico("i-mal")}</em>` : ""}</button>`;
-    }).join("")}</div>
     <p class="sim-explica">Tu plan: ${esc(plan.map(nombre).join(" → "))}, y vuelta a empezar. Lo de siempre: ${esc(actual.map(nombre).join(" → "))}. Cada año usamos el clima real que hubo en tu zona (NASA). Los euros de los cereales que van detrás de la legumbre incluyen el abono que te ahorras.</p>`;
   caja.querySelectorAll(".sim-elige button").forEach((b) => (b.onclick = () => { estado.simLeg = b.dataset.c; pintarSimulador(d); }));
 }
@@ -1430,6 +1490,13 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#form-entrar").addEventListener("submit", entrar);
   $("#form-calle").addEventListener("submit", buscarCalle);
   ["reco", "sim", "san"].forEach((k) => $(`#tab-${k}`).addEventListener("click", () => cambiarPestana(k)));
+  $("#tab-mapa").addEventListener("click", () => cambiarModo("mapa"));
+  $("#mapa-provincia").innerHTML += Object.entries(PROVINCIAS).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("");
+  $("#btn-abrir-mapa").addEventListener("click", () => abrirBuscadorMapa($("#mapa-provincia").value));
+  $("#mapa-provincia").addEventListener("change", (e) => { if (e.target.value) abrirBuscadorMapa(e.target.value); });
+  $("#buscador-provincia").addEventListener("change", (e) => centrarProvincia(e.target.value));
+  $("#btn-cerrar-mapa").addEventListener("click", cerrarBuscadorMapa);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#buscador-mapa").hidden) cerrarBuscadorMapa(); });
   $("#tab-sigpac").addEventListener("click", () => cambiarModo("sigpac"));
   $("#tab-calle").addEventListener("click", () => cambiarModo("calle"));
   $("#formulario").addEventListener("submit", analizar);
@@ -1439,6 +1506,8 @@ document.addEventListener("DOMContentLoaded", () => {
     f.requestSubmit();
   });
   $("#btn-salir").addEventListener("click", salir);
+  $("#sesion-chip").addEventListener("click", (e) => { e.stopPropagation(); const m = $("#sesion-menu"); m.hidden = !m.hidden; $("#sesion-chip").setAttribute("aria-expanded", String(!m.hidden)); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#sesion")) { $("#sesion-menu").hidden = true; $("#sesion-chip").setAttribute("aria-expanded", "false"); } });
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-ir]"); if (b) irA(b.dataset.ir); });
   $("#boton-imprimir").addEventListener("click", imprimirInforme);
   estado.parcela = leerParcela();
