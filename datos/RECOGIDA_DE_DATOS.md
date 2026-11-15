@@ -123,6 +123,29 @@ Se exige al menos un recurso de NASA: se cumple con POWER, IMERG y MODIS.
 - Muy lento: una sola fecha tarda 45-55 s. Con 3 y con 12 fechas devolvió 502 (Proxy Error) a los 60 s, así que el límite de fechas no se pudo confirmar y los rangos largos no son viables.
 - Para la serie completa: pedir fecha por fecha, con reintentos y tiempo máximo alto, o usar AppEEARS (el catálogo de productos responde sin cuenta; la API de tareas exige cuenta de Earthdata).
 
+## Enfermedades de recintos vecinos (implementado y probado, 2026-11-14)
+
+Script: `datos/vecinos.py`. Uso: `python vecinos.py 47-136-0-0-2-12-2 [--radio 2000] [--max-vecinos 30] [--desde 2019] [--salida salida]`. Guarda `salida/{referencia}/vecinos.json`. Catálogo de enfermedades: `datos/enfermedades_itacyl.json` (fuente de cada una: su ficha en plagas.itacyl.es). Leyendas por año: `datos/mcsncyl/leyenda_AAAA.csv`.
+
+**Objetivo:** no sugerir un cultivo que sufra las enfermedades que los vecinos pueden estar arrastrando. **No detecta enfermedad**: infiere riesgo de inóculo del historial de cultivos de la zona.
+
+**Cómo funciona:**
+1. Vecinos: rejilla de puntos (cada 400 m) dentro del radio, consulta SIGPAC por punto en cada uno; se quedan los recintos distintos de uso `TA` y sin regadío (máximo 30, los más cercanos). El radio de 2000 m es una estimación: el criterio de "cercano" de Sanidad Vegetal no se ha podido confirmar.
+2. Cultivo de cada año (desde 2019, cuando las leguminosas ya vienen separadas) en el centroide del recinto y de cada vecino: Mapa de Cultivos y Superficies Naturales de CyL (MCSNCyL, ITACyL), WMS `https://servicios.itacyl.es/arcgis/services/MCSNCyL/MapServer/WMSServer`, `GetFeatureInfo` (ver detalles en CLAUDE.md). Los códigos se traducen con la leyenda de cada año; si falta, con el nombre que devuelve el WMS. Un código fuera de la leyenda queda como `desconocido`.
+3. Para cada enfermedad: intensidad = años con cultivo hospedante / años de su ventana (ventana = rotación mínima de la ficha). Propia y media de vecinos. Umbrales **estimados** (no vienen de ninguna fuente): `precaucion` desde 0,2 y `evitar` desde 0,5. Las enfermedades sin consejo de rotación en su ficha (roya parda, oídio, fusariosis de espiga) no pasan de `precaucion`; las de semilla no se deducen del vecindario.
+4. Cada cultivo candidato (trigo, cebada, avena, centeno, guisante, lenteja, garbanzo, yeros, veza, colza, girasol) recibe `evitar`, `precaucion` o `sin_senal`, con los motivos y la ficha de origen. `sin_senal` quiere decir que el vecindario no da señal, no que sea seguro.
+
+**Resultado en el recinto de prueba (47-136-0-0-2-12-2, probado con radio de 1500 m; el valor por defecto es 2000 m, 30 vecinos, ~40 s, 0 errores):** cereales `evitar` (el propio recinto y los vecinos llevan cereal casi todos los años: pie negro, roya parda, oídio, fusariosis); guisante, lenteja, garbanzo, yeros, veza, colza y girasol `sin_senal` (la verticilosis y la roya de leguminosas quedan por debajo de 0,2).
+
+**Limitaciones:**
+- El cultivo se lee en el centroide del recinto, a 10 m de resolución: un píxel de camino o de lindero da el cultivo equivocado. Mejora posible: varios puntos por recinto y voto mayoritario.
+- Antes de 2019 las leguminosas de grano van en clases genéricas y el MCSNCyL no distingue lentejas, garbanzos y yeros.
+- No lee los avisos de `plagas.itacyl.es/alertas` (sin API ni RSS que conste) ni usa clima de POWER todavía.
+- Precisión del mapa de cultivos (94 % en 2021) solo según prensa; licencia no indicada en la web.
+- Las fichas de roya amarilla, septoria, rincosporiosis, helmintosporiosis, rabia/ascochyta y mildiu de leguminosas solo traían el patógeno en la web (datos en PDF): no están en el catálogo. Faltan ascochyta y las enfermedades menores.
+- Los números de las fichas se extrajeron con un resumen automático: revisarlos antes de citarlos.
+- Tests: `tests/test_vecinos.py` (sin red; `RUN_LIVE=1` activa una prueba contra el WMS real).
+
 ## Pendiente de verificar
 
 - Límite de fechas por petición del servicio MODIS del ORNL (los rangos de 3 y 12 fechas fallaron por tiempo).
