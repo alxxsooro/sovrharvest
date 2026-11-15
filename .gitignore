@@ -3,5 +3,6 @@ __pycache__/
 .venv/
 venv/
 .env
-datos/salida/
-salida/
+datos/salida/*
+!datos/salida/zonas.json
+/salida/

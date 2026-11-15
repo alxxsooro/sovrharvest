@@ -1,0 +1,16 @@
+# Despliegue del servidor (API + web) en Render: https://render.com
+# En Render: New > Blueprint > este repositorio. Pedirá EARTHDATA_TOKEN (para IMERG).
+services:
+  - type: web
+    name: sovrharvest
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: EARTHDATA_TOKEN
+        sync: false

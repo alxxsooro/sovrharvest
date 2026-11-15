@@ -1,0 +1,1425 @@
+{
+ "generado": "2026-11-15T11:05",
+ "fuente": "NASA POWER (clima diario desde 1981) y SoilGrids (suelo 0-30 cm); motor SovrHarvest",
+ "precio_n_eur_kg": 1.14,
+ "puntos": [
+  {
+   "nombre": "Alfoz de Burgos",
+   "provincia": 9,
+   "lat": 42.35,
+   "lon": -3.8,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 1022,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 801,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 508,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 471,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 365,
+     "anios_buenos_15": 2
+    }
+   ],
+   "actual_eur_ha_3c": 814,
+   "ph": 7.2
+  },
+  {
+   "nombre": "Aliste",
+   "provincia": 49,
+   "lat": 41.8,
+   "lon": -6.3,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 830,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 727,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 657,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 466,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 450,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 365,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 668,
+   "ph": 6.0
+  },
+  {
+   "nombre": "Almazán",
+   "provincia": 42,
+   "lat": 41.49,
+   "lon": -2.53,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 724,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 481,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 314,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 280,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 262,
+     "anios_buenos_15": 1
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 215,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 508,
+   "ph": null
+  },
+  {
+   "nombre": "Aranda de Duero",
+   "provincia": 9,
+   "lat": 41.67,
+   "lon": -3.69,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 902,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 702,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 477,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 428,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 396,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 290,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 711,
+   "ph": null
+  },
+  {
+   "nombre": "Arévalo",
+   "provincia": 5,
+   "lat": 41.06,
+   "lon": -4.72,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 460,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 417,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 304,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 280,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 257,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 205,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 446,
+   "ph": null
+  },
+  {
+   "nombre": "Baltanás",
+   "provincia": 34,
+   "lat": 41.94,
+   "lon": -4.25,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 417,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 304,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 291,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 268,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 264,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 534,
+   "ph": 7.8
+  },
+  {
+   "nombre": "Benavente",
+   "provincia": 49,
+   "lat": 42.0,
+   "lon": -5.68,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 615,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 530,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 510,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 315,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 290,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 216,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 462,
+   "ph": null
+  },
+  {
+   "nombre": "Briviesca",
+   "provincia": 9,
+   "lat": 42.55,
+   "lon": -3.32,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 967,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 785,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 533,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 481,
+     "anios_buenos_15": 15
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 439,
+     "anios_buenos_15": 15
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 394,
+     "anios_buenos_15": 8
+    }
+   ],
+   "actual_eur_ha_3c": 768,
+   "ph": null
+  },
+  {
+   "nombre": "Cantalapiedra",
+   "provincia": 37,
+   "lat": 41.13,
+   "lon": -5.18,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 748,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 602,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 530,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 434,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 299,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 576,
+   "ph": 7.0
+  },
+  {
+   "nombre": "Castrojeriz",
+   "provincia": 9,
+   "lat": 42.29,
+   "lon": -4.14,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 935,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 708,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 453,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 418,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 291,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 741,
+   "ph": 7.7
+  },
+  {
+   "nombre": "Cuéllar",
+   "provincia": 40,
+   "lat": 41.4,
+   "lon": -4.31,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 686,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 617,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 518,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 414,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 396,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 282,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 594,
+   "ph": null
+  },
+  {
+   "nombre": "Frechilla",
+   "provincia": 34,
+   "lat": 42.13,
+   "lon": -4.84,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 355,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 253,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 238,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 214,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 210,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 458,
+   "ph": 7.8
+  },
+  {
+   "nombre": "Fuentesaúco",
+   "provincia": 49,
+   "lat": 41.23,
+   "lon": -5.5,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 638,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 579,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 527,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 330,
+     "anios_buenos_15": 15
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 228,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 478,
+   "ph": 7.3
+  },
+  {
+   "nombre": "Gómara",
+   "provincia": 42,
+   "lat": 41.62,
+   "lon": -2.22,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 808,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 528,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 334,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 296,
+     "anios_buenos_15": 1
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 268,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 583,
+   "ph": 7.8
+  },
+  {
+   "nombre": "Herrera de Pisuerga",
+   "provincia": 34,
+   "lat": 42.59,
+   "lon": -4.33,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 557,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 450,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 390,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 382,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 363,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 705,
+   "ph": 7.6
+  },
+  {
+   "nombre": "La Armuña",
+   "provincia": 37,
+   "lat": 41.05,
+   "lon": -5.6,
+   "mejor": "lenteja",
+   "ranking": [
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 978,
+     "anios_buenos_15": 15
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 581,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 453,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 348,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 192,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 426,
+   "ph": 7.1
+  },
+  {
+   "nombre": "Lerma",
+   "provincia": 9,
+   "lat": 42.03,
+   "lon": -3.76,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 944,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 716,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 462,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 425,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 311,
+     "anios_buenos_15": 4
+    }
+   ],
+   "actual_eur_ha_3c": 750,
+   "ph": 7.6
+  },
+  {
+   "nombre": "Madrigal de las Altas Torres",
+   "provincia": 5,
+   "lat": 41.09,
+   "lon": -5.0,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 460,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 417,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 304,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 280,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 257,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 205,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 446,
+   "ph": null
+  },
+  {
+   "nombre": "Mansilla de las Mulas",
+   "provincia": 24,
+   "lat": 42.5,
+   "lon": -5.42,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 632,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 589,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 500,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 405,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 378,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 728,
+   "ph": 6.9
+  },
+  {
+   "nombre": "Medina de Rioseco",
+   "provincia": 47,
+   "lat": 41.88,
+   "lon": -5.04,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 611,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 457,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 383,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 312,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 227,
+     "anios_buenos_15": 12
+    }
+   ],
+   "actual_eur_ha_3c": 529,
+   "ph": 8.0
+  },
+  {
+   "nombre": "Medina del Campo",
+   "provincia": 47,
+   "lat": 41.31,
+   "lon": -4.91,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 526,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 354,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 305,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 271,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 262,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 152,
+     "anios_buenos_15": 8
+    }
+   ],
+   "actual_eur_ha_3c": 422,
+   "ph": null
+  },
+  {
+   "nombre": "Osorno",
+   "provincia": 34,
+   "lat": 42.41,
+   "lon": -4.36,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 606,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 498,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 429,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 422,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 406,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 761,
+   "ph": 7.6
+  },
+  {
+   "nombre": "Paredes de Nava",
+   "provincia": 34,
+   "lat": 42.15,
+   "lon": -4.69,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 402,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 294,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 284,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 252,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 248,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 511,
+   "ph": 7.8
+  },
+  {
+   "nombre": "Peñafiel",
+   "provincia": 47,
+   "lat": 41.6,
+   "lon": -4.12,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 704,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 518,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 433,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 396,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 368,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 272,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 594,
+   "ph": null
+  },
+  {
+   "nombre": "Peñaranda de Bracamonte",
+   "provincia": 37,
+   "lat": 40.9,
+   "lon": -5.2,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 599,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 473,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 429,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 328,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 280,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 205,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 446,
+   "ph": null
+  },
+  {
+   "nombre": "Sahagún",
+   "provincia": 24,
+   "lat": 42.37,
+   "lon": -5.03,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 524,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 482,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 420,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 402,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 325,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 277,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 614,
+   "ph": null
+  },
+  {
+   "nombre": "San Esteban de Gormaz",
+   "provincia": 42,
+   "lat": 41.58,
+   "lon": -3.2,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 890,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 595,
+     "anios_buenos_15": 5
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 388,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 322,
+     "anios_buenos_15": 1
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 321,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 656,
+   "ph": 7.9
+  },
+  {
+   "nombre": "Santa María la Real de Nieva",
+   "provincia": 40,
+   "lat": 41.07,
+   "lon": -4.4,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 847,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 696,
+     "anios_buenos_15": 3
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 649,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 522,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 388,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 744,
+   "ph": 7.0
+  },
+  {
+   "nombre": "Sepúlveda",
+   "provincia": 40,
+   "lat": 41.3,
+   "lon": -3.75,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 874,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 672,
+     "anios_buenos_15": 3
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 658,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 531,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 404,
+     "anios_buenos_15": 10
+    }
+   ],
+   "actual_eur_ha_3c": 770,
+   "ph": 7.4
+  },
+  {
+   "nombre": "Tordesillas",
+   "provincia": 47,
+   "lat": 41.5,
+   "lon": -5.0,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 526,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 354,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 305,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 271,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 262,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 152,
+     "anios_buenos_15": 8
+    }
+   ],
+   "actual_eur_ha_3c": 422,
+   "ph": null
+  },
+  {
+   "nombre": "Toro",
+   "provincia": 49,
+   "lat": 41.52,
+   "lon": -5.39,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 557,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 538,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 438,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 266,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 241,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 168,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 394,
+   "ph": null
+  },
+  {
+   "nombre": "Valencia de Don Juan",
+   "provincia": 24,
+   "lat": 42.29,
+   "lon": -5.52,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 525,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 479,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 414,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 401,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 321,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 287,
+     "anios_buenos_15": 3
+    }
+   ],
+   "actual_eur_ha_3c": 611,
+   "ph": null
+  },
+  {
+   "nombre": "Villadiego",
+   "provincia": 9,
+   "lat": 42.52,
+   "lon": -4.01,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 1013,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 767,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 502,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 465,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 341,
+     "anios_buenos_15": 2
+    }
+   ],
+   "actual_eur_ha_3c": 805,
+   "ph": 7.8
+  },
+  {
+   "nombre": "Villalpando",
+   "provincia": 49,
+   "lat": 41.86,
+   "lon": -5.41,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 696,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 596,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 590,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 372,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 272,
+     "anios_buenos_15": 13
+    }
+   ],
+   "actual_eur_ha_3c": 538,
+   "ph": 7.5
+  },
+  {
+   "nombre": "Villalón de Campos",
+   "provincia": 47,
+   "lat": 42.1,
+   "lon": -5.03,
+   "mejor": "guisante",
+   "ranking": [
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 565,
+     "anios_buenos_15": 7
+    },
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 388,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 330,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 288,
+     "anios_buenos_15": 8
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 280,
+     "anios_buenos_15": 6
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 176,
+     "anios_buenos_15": 11
+    }
+   ],
+   "actual_eur_ha_3c": 456,
+   "ph": null
+  },
+  {
+   "nombre": "Vitigudino",
+   "provincia": 37,
+   "lat": 41.01,
+   "lon": -6.43,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 815,
+     "anios_buenos_15": 13
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 666,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 577,
+     "anios_buenos_15": 15
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 536,
+     "anios_buenos_15": 9
+    },
+    {
+     "cultivo": "altramuz",
+     "valor_eur_ha_3c": 429,
+     "anios_buenos_15": 12
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 340,
+     "anios_buenos_15": 14
+    }
+   ],
+   "actual_eur_ha_3c": 632,
+   "ph": null
+  },
+  {
+   "nombre": "Ólvega",
+   "provincia": 42,
+   "lat": 41.78,
+   "lon": -1.98,
+   "mejor": "veza_avena",
+   "ranking": [
+    {
+     "cultivo": "veza_avena",
+     "valor_eur_ha_3c": 740,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "guisante",
+     "valor_eur_ha_3c": 520,
+     "anios_buenos_15": 10
+    },
+    {
+     "cultivo": "garbanzo",
+     "valor_eur_ha_3c": 378,
+     "anios_buenos_15": 11
+    },
+    {
+     "cultivo": "yeros",
+     "valor_eur_ha_3c": 289,
+     "anios_buenos_15": 14
+    },
+    {
+     "cultivo": "lenteja",
+     "valor_eur_ha_3c": 230,
+     "anios_buenos_15": 15
+    }
+   ],
+   "actual_eur_ha_3c": 513,
+   "ph": 7.5
+  }
+ ],
+ "fallos": []
+}
