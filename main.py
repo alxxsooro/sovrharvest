@@ -378,5 +378,14 @@ def inicio():
     return RedirectResponse("/frontend/")
 
 
+@app.middleware("http")
+async def _sin_cache_web(request, call_next):
+    """La web se sirve siempre recién: así el navegador no mezcla versiones viejas y nuevas."""
+    resp = await call_next(request)
+    if request.url.path.startswith("/frontend") or request.url.path.startswith("/contrato"):
+        resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
+
+
 app.mount("/frontend", StaticFiles(directory=_RAIZ / "frontend", html=True), name="frontend")
 app.mount("/contrato", StaticFiles(directory=_CONTRATO_DIR), name="contrato")
